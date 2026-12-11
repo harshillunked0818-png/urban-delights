@@ -22,7 +22,13 @@ Every push to `main` auto-deploys.
    - Build Command: `npm run build`
    - Output Directory: **leave blank** (Nitro's vercel preset writes
      `.vercel/output` itself; do not point this at `dist`)
-   - Install Command: `npm install`
+   - Install Command: **leave blank** — this repo uses pnpm
+     (`pnpm-lock.yaml` is committed), and Vercel auto-detects it and runs
+     `pnpm install`. Do **not** override with `npm install`: npm ignores
+     the pnpm lockfile, re-resolves versions from scratch, and can fail
+     with `ERESOLVE` peer-dependency errors (e.g. `next-themes` vs
+     React 19). A `.npmrc` with `legacy-peer-deps=true` is committed as a
+     safety net if npm is ever used.
 4. **Add environment variables** (Project → Settings → Environment
    Variables), for **Production** (and Preview if you want PR previews
    to work):
