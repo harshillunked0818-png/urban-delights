@@ -171,7 +171,7 @@ export const ScanQrDialog: React.FC<ScanQrDialogProps> = ({ open, onOpenChange }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[480px] bg-[#FFFDF9] border-kesari-200 max-h-[92vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[480px] bg-[#FFFDF9] border-kesari-200 max-h-[92dvh] overflow-y-auto">
         <DialogHeader className="text-left">
           <div className="w-12 h-12 rounded-2xl bg-kesari-100 flex items-center justify-center text-kesari-600 mb-2">
             <QrCode className="w-6 h-6" />

@@ -244,7 +244,8 @@ export const PaymentPage: React.FC = () => {
                               value={upiRefId}
                               onChange={(e) => setUpiRefId(e.target.value)}
                               placeholder="e.g. 412345678901"
-                              className="rounded-xl bg-white font-mono"
+                              inputMode="numeric"
+                              className="rounded-xl bg-white font-mono text-base md:text-sm"
                             />
                             <p className="text-[11px] text-stone-500">Find it in your UPI app → transaction details → UPI Ref / Txn ID.</p>
                             <Button type="button" onClick={handleConfirmUpiPaid} disabled={isProcessing} className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold">
@@ -257,7 +258,7 @@ export const PaymentPage: React.FC = () => {
                       <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl border-2 border-dashed border-kesari-200">
                         {ownerSettings.scannerImageUrl ? (
                           <>
-                            <img src={ownerSettings.scannerImageUrl} alt="Restaurant scanner" className="w-44 h-44 object-contain rounded-xl" />
+                            <img src={ownerSettings.scannerImageUrl} alt="Restaurant scanner" loading="lazy" decoding="async" className="w-44 h-44 max-w-full object-contain rounded-xl" />
                             <p className="mt-3 text-xs text-stone-500 text-center">Scan the restaurant's scanner with any UPI app</p>
                           </>
                         ) : (
@@ -334,7 +335,7 @@ export const PaymentPage: React.FC = () => {
                 {order.items.map((item: any, idx: number) => (
                   <div key={idx} className="flex gap-3 items-start">
                     <div className="w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-stone-100">
-                      <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                      <img src={item.image} alt={item.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-baseline gap-2 mb-1">

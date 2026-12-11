@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   MapPin,
@@ -205,14 +206,15 @@ export const CheckoutPage: React.FC = () => {
                     <Label htmlFor="notes" className="text-sm font-medium text-stone-700">
                       Special Instructions (Optional)
                     </Label>
-                    <Input
+                    <Textarea
                       id="notes"
                       value={formData.notes}
                       onChange={(e) =>
                         setFormData({ ...formData, notes: e.target.value })
                       }
                       placeholder="e.g. Extra chutney, mild spice, leave at door..."
-                      className="rounded-xl border-kesari-200 focus-visible:ring-kesari-500 h-32"
+                      className="rounded-xl border-kesari-200 focus-visible:ring-kesari-500 min-h-[5rem]"
+                      rows={3}
                     />
                   </div>
 
@@ -358,6 +360,8 @@ export const CheckoutPage: React.FC = () => {
                       <img
                         src={item.image}
                         alt={item.name}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                     </div>

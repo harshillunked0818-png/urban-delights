@@ -78,7 +78,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           </DrawerDescription>
         </DrawerHeader>
 
-        <div className="p-4">
+        <div className="p-4 overflow-y-auto custom-scrollbar pb-[max(1rem,env(safe-area-inset-bottom))]">
           {isEmpty ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
               <div className="w-16 h-16 rounded-full bg-kesari-100 flex items-center justify-center text-kesari-500 mb-4">
@@ -114,6 +114,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <img
                         src={item.image}
                         alt={item.name}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                     </div>
@@ -152,9 +154,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             onClick={() =>
                               updateQuantity(item.menuItemId, item.quantity - 1)
                             }
-                            className="h-7 w-7 rounded-lg text-stone-600 hover:text-kesari-600 p-0"
+                            className="h-9 w-9 rounded-lg text-stone-600 hover:text-kesari-600 p-0"
                           >
-                            <Minus className="w-3.5 h-3.5" />
+                            <Minus className="w-4 h-4" />
                           </Button>
                           <span className="w-6 text-center font-bold text-sm text-stone-900">
                             {item.quantity}
@@ -165,7 +167,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                             onClick={() =>
                               updateQuantity(item.menuItemId, item.quantity + 1)
                             }
-                            className="h-7 w-7 rounded-lg text-stone-600 hover:text-kesari-600 p-0"
+                            className="h-9 w-9 rounded-lg text-stone-600 hover:text-kesari-600 p-0"
                           >
                             <Plus className="w-3.5 h-3.5" />
                           </Button>
@@ -174,7 +176,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           variant="ghost"
                           size="icon"
                           onClick={() => removeFromCart(item.menuItemId)}
-                          className="h-7 w-7 rounded-lg text-stone-400 hover:text-kesari-600 p-0"
+                          className="h-9 w-9 rounded-lg text-stone-400 hover:text-kesari-600 p-0"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
@@ -251,7 +253,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     value={promoInput}
                     onChange={(e) => setPromoInput(e.target.value)}
                     placeholder="Enter coupon code"
-                    className="flex-1 px-3 py-2.5 rounded-xl border border-stone-200 bg-white text-sm text-stone-900 focus-visible:ring-2 focus-visible:ring-kesari-500 outline-none"
+                    className="flex-1 min-w-0 px-3 py-2.5 rounded-xl border border-stone-200 bg-white text-base md:text-sm text-stone-900 focus-visible:ring-2 focus-visible:ring-kesari-500 outline-none"
                   />
                   <Button
                     size="sm"

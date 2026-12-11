@@ -70,10 +70,31 @@
   * {
     @apply border-border;
   }
+  html {
+    /* Stop mobile browsers from inflating text / shifting layout */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html,
+  body {
+    /* Prevent any stray wide element from causing sideways scroll on phones.
+       `clip` (unlike `hidden`) does not break position: sticky. */
+    overflow-x: clip;
+  }
   body {
     @apply bg-background text-foreground selection:bg-kesari-500/20 selection:text-kesari-700;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-tap-highlight-color: transparent;
   }
+}
+
+/* Hide scrollbars on horizontally-scrolling tab/pill rows (mobile) */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Custom delicate heritage patterns */

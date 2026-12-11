@@ -376,7 +376,7 @@ export const OwnerMenuManager: React.FC = () => {
               >
                 <div className="relative h-36 bg-stone-100">
                   {item.image ? (
-                    <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                    <img src={item.image} alt={item.name} loading="lazy" decoding="async" className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-stone-300">
                       <UtensilsCrossed className="w-10 h-10" />
@@ -462,7 +462,7 @@ export const OwnerMenuManager: React.FC = () => {
 
       {/* Add / Edit dialog */}
       <Dialog open={editorOpen} onOpenChange={setEditorOpen}>
-        <DialogContent className="sm:max-w-[640px] max-h-[90vh] overflow-y-auto rounded-3xl bg-[#FFFDF9] border-kesari-200">
+        <DialogContent className="sm:max-w-[640px] max-h-[92dvh] overflow-y-auto rounded-3xl bg-[#FFFDF9] border-kesari-200">
           <DialogHeader>
             <DialogTitle className="font-serif text-kesari-900">
               {editingId ? "Edit Dish" : "Add New Dish"}

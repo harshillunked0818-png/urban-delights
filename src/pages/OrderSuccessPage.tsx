@@ -88,7 +88,7 @@ export const OrderSuccessPage: React.FC = () => {
     <div className="min-h-screen bg-[#FFFDF9] text-stone-900">
       {/* Success Header */}
       <section className="bg-gradient-to-r from-kesari-600 via-kesari-500 to-amber-600 text-white py-16 lg:py-20 relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1585488373672-7b2a1e498963?auto=format&fit=crop&w=1920&q=80')] bg-cover bg-center opacity-20"></div>
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1585488373672-7b2a1e498963?auto=format&fit=crop&w=1080&q=70')] bg-cover bg-center opacity-20"></div>
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center">
           <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center mx-auto mb-6 backdrop-blur-sm border border-white/30">
             <CheckCircle2 className="w-8 h-8 text-amber-400 mx-auto" />
@@ -196,6 +196,8 @@ export const OrderSuccessPage: React.FC = () => {
                       <img
                         src={item.image}
                         alt={item.name}
+                        loading="lazy"
+                        decoding="async"
                         className="w-full h-full object-cover"
                       />
                     </div>

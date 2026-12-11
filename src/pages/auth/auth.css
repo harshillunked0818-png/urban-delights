@@ -58,7 +58,8 @@
   border-radius: 0.75rem !important;
   border-color: #e7e5e4 !important;
   padding: 0.65rem 0.85rem !important;
-  font-size: 0.95rem !important;
+  /* 16px prevents iOS Safari auto-zoom when the field is tapped */
+  font-size: 1rem !important;
 }
 
 .kesari-auth-card input:focus {

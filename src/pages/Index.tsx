@@ -50,12 +50,12 @@ export const Index: React.FC = () => {
       <nav className="sticky top-0 z-50 bg-white/90 backdrop-blur-md border-b border-kesari-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-2xl bg-kesari-600 flex items-center justify-center text-white shadow-lg shadow-kesari-500/40">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 shrink-0 rounded-2xl bg-kesari-600 flex items-center justify-center text-white shadow-lg shadow-kesari-500/40">
                 <Flame className="w-5 h-5" />
               </div>
-              <div>
-                <div className="font-serif font-bold text-xl text-kesari-900 tracking-tight">
+              <div className="min-w-0">
+                <div className="font-serif font-bold text-xl text-kesari-900 tracking-tight truncate">
                   Urban Delights
                 </div>
                 <div className="text-[10px] text-kesari-600 font-medium uppercase tracking-wider">
@@ -130,7 +130,7 @@ export const Index: React.FC = () => {
 
       {/* Hero Section */}
       <section className="relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1585488373672-7b2a1e498963?auto=format&fit=crop&w=1920&q=80')] bg-cover bg-center opacity-25"></div>
+        <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1585488373672-7b2a1e498963?auto=format&fit=crop&w=1080&q=70')] bg-cover bg-center opacity-25"></div>
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-kesari-50/40"></div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
@@ -211,6 +211,8 @@ export const Index: React.FC = () => {
                   <img
                     src={dish.image}
                     alt={dish.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent"></div>
@@ -335,12 +337,14 @@ export const Index: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             <div className="relative">
-              <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=80')] bg-cover bg-center rounded-3xl shadow-2xl"></div>
+              <div className="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=70')] bg-cover bg-center rounded-3xl shadow-2xl"></div>
               <div className="absolute -inset-4 bg-kesari-600/20 rounded-3xl blur-3xl"></div>
               <div className="relative rounded-3xl overflow-hidden border border-white/60 bg-white/40 backdrop-blur-sm">
                 <img
-                  src="https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=80"
+                  src="https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=70"
                   alt="Urban Delights restaurant interior"
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover opacity-90"
                 />
               </div>
@@ -407,7 +411,7 @@ export const Index: React.FC = () => {
       <section className="py-20">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-gradient-to-r from-kesari-600 via-kesari-500 to-amber-600 rounded-3xl p-8 sm:p-12 text-white relative overflow-hidden shadow-xl shadow-kesari-500/30">
-            <div className="absolute top-0 left-0 w-full h-full bg-[url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80')] bg-cover bg-center opacity-20"></div>
+            <div className="absolute top-0 left-0 w-full h-full bg-[url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=70')] bg-cover bg-center opacity-20"></div>
             <div className="relative z-10 text-center">
               <h2 className="font-serif text-3xl sm:text-4xl font-bold mb-4">
                 Ready to Feast?

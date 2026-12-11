@@ -73,6 +73,8 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
           <img
             src={item.image}
             alt={item.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent"></div>
@@ -199,7 +201,7 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
               value={specialInstructions}
               onChange={(e) => setSpecialInstructions(e.target.value)}
               placeholder="e.g. Extra mint chutney, mild chili, no garnish..."
-              className="text-xs rounded-xl border-stone-200 resize-none bg-white focus-visible:ring-kesari-500"
+              className="text-base md:text-sm rounded-xl border-stone-200 resize-none bg-white focus-visible:ring-kesari-500"
               rows={2}
             />
           </div>
@@ -214,9 +216,9 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
               variant="ghost"
               size="icon"
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
-              className="h-8 w-8 rounded-lg text-stone-600 hover:text-kesari-600"
+              className="h-10 w-10 rounded-lg text-stone-600 hover:text-kesari-600"
             >
-              <Minus className="w-3.5 h-3.5" />
+              <Minus className="w-4 h-4" />
             </Button>
             <span className="w-8 text-center font-bold text-sm text-stone-900">
               {quantity}
@@ -226,9 +228,9 @@ export const DishDetailModal: React.FC<DishDetailModalProps> = ({
               variant="ghost"
               size="icon"
               onClick={() => setQuantity(quantity + 1)}
-              className="h-8 w-8 rounded-lg text-stone-600 hover:text-kesari-600"
+              className="h-10 w-10 rounded-lg text-stone-600 hover:text-kesari-600"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
             </Button>
           </div>
 

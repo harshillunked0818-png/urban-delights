@@ -378,7 +378,7 @@ export const OwnerDashboard: React.FC = () => {
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
         <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-          <TabsList className="w-full sm:w-auto flex overflow-x-auto rounded-2xl bg-kesari-50 border border-kesari-100 p-1 h-auto">
+          <TabsList className="w-full sm:w-auto flex overflow-x-auto no-scrollbar rounded-2xl bg-kesari-50 border border-kesari-100 p-1 h-auto">
             <TabsTrigger value="overview" className="rounded-xl px-4 py-2 font-semibold whitespace-nowrap">Overview</TabsTrigger>
             <TabsTrigger value="orders" className="rounded-xl px-4 py-2 font-semibold whitespace-nowrap">
               Live Orders {activeOrders.length > 0 && <Badge className="ml-1.5 bg-kesari-600 text-white text-[10px]">{activeOrders.length}</Badge>}
@@ -494,7 +494,7 @@ export const OwnerDashboard: React.FC = () => {
           <TabsContent value="orders" className="space-y-4">
             <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
               <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search order #, name, phone, table…" className="rounded-xl sm:max-w-xs" />
-              <div className="flex gap-2 overflow-x-auto pb-1">
+              <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
                 {["all", "received", "preparing", "ready", "served", "completed", "cancelled"].map((f) => (
                   <button
                     key={f}
@@ -641,7 +641,47 @@ export const OwnerDashboard: React.FC = () => {
                 <CardDescription>Match each row with your bank statement, then tap “Verify”.</CardDescription>
               </CardHeader>
               <CardContent className="p-0">
-                <div className="overflow-x-auto">
+                {/* Mobile / small-tablet card view */}
+                <div className="md:hidden divide-y divide-stone-100">
+                  {orders.map((o) => (
+                    <div key={o.id} className="p-4 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-mono font-bold text-kesari-900">{o.orderNumber}</div>
+                          <div className="text-[11px] text-stone-400">{timeAgo(o.createdAt)}{o.tableNumber ? ` • ${o.tableNumber}` : ""}</div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="font-bold text-stone-900">{inr(o.total)}</div>
+                          <div className="text-[11px] text-stone-500">{o.paymentMethod}</div>
+                        </div>
+                      </div>
+                      <div className="text-sm text-stone-700">{o.customerName}</div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {o.paymentStatus === "paid" ? (
+                          <Badge className="bg-emerald-600 text-white text-[10px]">PAID{o.paymentVerifiedByOwner ? " • VERIFIED" : ""}</Badge>
+                        ) : o.paymentStatus === "claimed" ? (
+                          <Badge className="bg-amber-500 text-white text-[10px]">CLAIMED — VERIFY</Badge>
+                        ) : (
+                          <Badge variant="secondary" className="text-[10px]">PENDING</Badge>
+                        )}
+                        {o.paymentId && <span className="font-mono text-[11px] text-stone-500 break-all">{o.paymentId}</span>}
+                      </div>
+                      {o.paidToUpiId && <div className="font-mono text-[11px] text-stone-500 break-all">→ {o.paidToUpiId}</div>}
+                      <div className="pt-1">
+                        {o.paymentStatus === "claimed" && o.status !== "cancelled" ? (
+                          <Button size="sm" className="w-full bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold" onClick={() => markOrderPaid(o.id)}>Verify &amp; Mark Paid</Button>
+                        ) : o.paymentStatus === "pending" && o.status !== "cancelled" ? (
+                          <Button size="sm" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold" onClick={() => markOrderPaid(o.id)}>Mark Paid</Button>
+                        ) : o.paymentStatus === "paid" ? (
+                          <Button size="sm" variant="outline" className={`w-full rounded-lg text-xs font-bold ${o.paymentVerifiedByOwner ? "border-emerald-300 text-emerald-700 bg-emerald-50" : "border-stone-200"}`} onClick={() => verifyOrderPayment(o.id, !o.paymentVerifiedByOwner)}>
+                            <ShieldCheck className="w-3.5 h-3.5 mr-1" /> {o.paymentVerifiedByOwner ? "Verified" : "Verify"}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
                   <table className="w-full text-sm min-w-[720px]">
                     <thead>
                       <tr className="bg-kesari-50 text-left text-xs uppercase tracking-wide text-stone-500">
@@ -700,6 +740,7 @@ export const OwnerDashboard: React.FC = () => {
                     </tbody>
                   </table>
                 </div>
+                <p className="md:hidden text-center text-[11px] text-stone-400 py-3 px-4">Swipe sideways on the table above to see all columns →</p>
                 {orders.length === 0 && <p className="text-center text-stone-400 py-10 text-sm">No payments yet.</p>}
               </CardContent>
             </Card>
@@ -841,7 +882,7 @@ export const OwnerDashboard: React.FC = () => {
                   <CardContent className="space-y-3">
                     {draft.scannerImageUrl ? (
                       <div className="space-y-3">
-                        <img src={draft.scannerImageUrl} alt="Owner scanner" className="w-full max-h-64 object-contain rounded-2xl border border-stone-200 bg-white p-2" />
+                        <img src={draft.scannerImageUrl} alt="Owner scanner" loading="lazy" decoding="async" className="w-full max-h-64 object-contain rounded-2xl border border-stone-200 bg-white p-2" />
                         <div className="flex gap-2">
                           <Button variant="outline" className="flex-1 rounded-xl" onClick={() => scannerRef.current?.click()}>Replace photo</Button>
                           <Button variant="outline" className="rounded-xl text-red-600 border-red-200" onClick={() => { updateOwnerSettings({ scannerImageUrl: "" }); setDraft({ ...draft, scannerImageUrl: "" }); }}>Remove</Button>

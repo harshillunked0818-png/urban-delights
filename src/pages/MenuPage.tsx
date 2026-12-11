@@ -126,7 +126,7 @@ export const MenuPage: React.FC = () => {
       </div>
 
       {/* Search & Category Bar */}
-      <div className="max-w-7xl mx-auto px-4 py-6">
+      <div className="max-w-7xl mx-auto px-4 py-6 sticky top-0 z-30 bg-[#FFFDF9]/95 backdrop-blur-sm">
         <div className="flex flex-col lg:flex-row gap-4 lg:items-center">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
@@ -227,6 +227,8 @@ export const MenuPage: React.FC = () => {
                   <img
                     src={item.image}
                     alt={item.name}
+                    loading="lazy"
+                    decoding="async"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent"></div>
@@ -299,6 +301,30 @@ export const MenuPage: React.FC = () => {
           </div>
         )}
       </div>
+
+      {/* Floating cart bar (mobile/tablet) */}
+      {cartItemCount > 0 && (
+        <div className="fixed bottom-0 inset-x-0 z-40 lg:hidden pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 px-4 bg-gradient-to-t from-[#FFFDF9] via-[#FFFDF9]/95 to-transparent">
+          <button
+            type="button"
+            onClick={() => setCartDrawerOpen(true)}
+            className="w-full max-w-md mx-auto bg-kesari-600 hover:bg-kesari-700 text-white rounded-2xl p-4 shadow-xl flex items-center justify-between border border-kesari-400 transition-all active:scale-[0.99]"
+          >
+            <span className="flex items-center gap-3">
+              <span className="w-9 h-9 rounded-xl bg-white/20 flex items-center justify-center font-bold text-sm">
+                {cartItemCount}
+              </span>
+              <span className="text-left">
+                <span className="block font-bold text-sm">View Cart</span>
+                <span className="block text-[11px] text-amber-100">Tap to review your order</span>
+              </span>
+            </span>
+            <span className="flex items-center gap-2 font-bold text-sm">
+              Cart <ArrowRight className="w-4 h-4" />
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Dish Detail Modal */}
       <DishDetailModal

@@ -136,6 +136,8 @@ const TableDiningPage: React.FC = () => {
                 <img
                   src={dish.image}
                   alt={dish.name}
+                  loading="lazy"
+                  decoding="async"
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
                 {dish.isChefSpecial && (
@@ -202,7 +204,7 @@ const TableDiningPage: React.FC = () => {
 
       {/* Floating cart bar for mobile table diners */}
       {cartItemCount > 0 && (
-        <div className="fixed bottom-4 left-4 right-4 max-w-md mx-auto z-40">
+        <div className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-4 max-w-md mx-auto z-40">
           <Link to="/menu?drawer=cart">
             <div className="bg-kesari-600 hover:bg-kesari-700 text-white rounded-2xl p-4 shadow-xl flex items-center justify-between cursor-pointer border border-kesari-400 transition-all hover:scale-[1.02]">
               <div className="flex items-center gap-3">
