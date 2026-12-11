@@ -60,7 +60,7 @@ const TableQrStands: React.FC = () => {
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Official tabletop QR stands for Kesari Foods dine-in contactless ordering.
+                Official tabletop QR stands for Urban Delights dine-in contactless ordering.
               </p>
             </div>
           </div>
@@ -89,7 +89,7 @@ const TableQrStands: React.FC = () => {
               Printable QR Stands for Every Restaurant Table
             </h2>
             <p className="text-sm text-stone-600 leading-relaxed">
-              When guests sit down, they simply point their smartphone camera at the wooden stand on their table. It opens Kesari Foods' digital menu directly tied to their table number. Orders flow live into your kitchen!
+              When guests sit down, they simply point their smartphone camera at the wooden stand on their table. It opens Urban Delights' digital menu directly tied to their table number. Orders flow live into your kitchen!
             </p>
           </div>
 

@@ -315,10 +315,10 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const applyPromoCode = (code: string): boolean => {
     const clean = code.trim().toUpperCase();
-    if (clean === "KESARI10") {
+    if (clean === "URBAN10") {
       setPromoCode(clean);
       setAppliedDiscountPercent(10);
-      toast.success("Promo 'KESARI10' applied! 10% discount on food.");
+      toast.success("Promo 'URBAN10' applied! 10% discount on food.");
       return true;
     } else if (clean === "FIRSTBITE") {
       setPromoCode(clean);
@@ -326,7 +326,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       toast.success("Welcome offer 'FIRSTBITE' applied! 15% discount.");
       return true;
     } else {
-      toast.error("Invalid coupon code. Try 'KESARI10' or 'FIRSTBITE'");
+      toast.error("Invalid coupon code. Try 'URBAN10' or 'FIRSTBITE'");
       return false;
     }
   };

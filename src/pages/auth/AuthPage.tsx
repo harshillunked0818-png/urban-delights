@@ -11,8 +11,8 @@ export const AuthPage: React.FC = () => {
     <div className="kesari-auth-page">
       <div className="kesari-auth-card">
         <div className="kesari-auth-brand">
-          <div className="kesari-auth-logo">K</div>
-          <h1>Kesari Foods</h1>
+          <div className="kesari-auth-logo">U</div>
+          <h1>Urban Delights</h1>
           <p>Owner Console — sign in to manage orders, payments &amp; table service.</p>
         </div>
         <AuthView path={viewPath} redirectTo="/owner" />

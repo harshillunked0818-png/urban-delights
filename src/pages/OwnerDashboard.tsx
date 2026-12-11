@@ -254,7 +254,7 @@ export const OwnerDashboard: React.FC = () => {
     reader.readAsDataURL(file);
   };
 
-  const testUpiLink = buildUpiLink(ownerSettings, Number(testAmount) || 0, "Kesari Foods test payment");
+  const testUpiLink = buildUpiLink(ownerSettings, Number(testAmount) || 0, "Urban Delights test payment");
 
   const renderOrderCard = (order: Order) => {
     const flow = STATUS_FLOW[order.status];
@@ -730,7 +730,7 @@ export const OwnerDashboard: React.FC = () => {
                   <div className="grid sm:grid-cols-2 gap-4">
                     <div className="space-y-1.5">
                       <Label>Payee / Business name (shown in UPI apps)</Label>
-                      <Input value={draft.businessName} onChange={(e) => setDraft({ ...draft, businessName: e.target.value })} className="rounded-xl" placeholder="Kesari Foods" />
+                      <Input value={draft.businessName} onChange={(e) => setDraft({ ...draft, businessName: e.target.value })} className="rounded-xl" placeholder="Urban Delights" />
                     </div>
                     <div className="space-y-1.5">
                       <Label>Your UPI ID (VPA) *</Label>
@@ -743,7 +743,7 @@ export const OwnerDashboard: React.FC = () => {
                     </div>
                     <div className="space-y-1.5">
                       <Label>Account holder name</Label>
-                      <Input value={draft.accountHolderName} onChange={(e) => setDraft({ ...draft, accountHolderName: e.target.value })} className="rounded-xl" placeholder="Kesari Foods" />
+                      <Input value={draft.accountHolderName} onChange={(e) => setDraft({ ...draft, accountHolderName: e.target.value })} className="rounded-xl" placeholder="Urban Delights" />
                     </div>
                     <div className="space-y-1.5">
                       <Label>Account number</Label>
@@ -857,7 +857,7 @@ export const OwnerDashboard: React.FC = () => {
         </Tabs>
 
         <p className="text-center text-xs text-stone-400 py-8">
-          Owner Console • Kesari Foods • Payments settle directly to {ownerSettings.upiId} ({ownerSettings.bankName})
+          Owner Console • Urban Delights • Payments settle directly to {ownerSettings.upiId} ({ownerSettings.bankName})
         </p>
       </main>
     </div>

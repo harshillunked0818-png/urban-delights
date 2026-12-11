@@ -70,7 +70,7 @@ export const ScanQrDialog: React.FC<ScanQrDialogProps> = ({ open, onOpenChange }
               <div className="flex flex-col items-center justify-center space-y-2">
                 <QrCode className="w-12 h-12 text-kesari-300" />
                 <span className="text-xs text-stone-300 font-mono tracking-wider font-semibold">
-                  KESARI {selected}
+                  URBAN {selected}
                 </span>
               </div>
             )}

@@ -6,10 +6,10 @@ export default defineHandler(async () => {
   const rows = await sql`SELECT * FROM owner_settings WHERE id = 1`;
   if (!rows.length) {
     return {
-      businessName: "Kesari Foods",
+      businessName: "Urban Delights",
       upiId: "kesarifoods@okhdfcbank",
       bankName: "HDFC Bank",
-      accountHolderName: "Kesari Foods",
+      accountHolderName: "Urban Delights",
       scannerImageUrl: "",
       acceptUpi: true,
       acceptCash: true,

@@ -17,7 +17,7 @@ export default defineHandler(async (event) => {
 
   const rows = await sql`
     UPDATE owner_settings SET
-      business_name = ${body.businessName ?? "Kesari Foods"},
+      business_name = ${body.businessName ?? "Urban Delights"},
       upi_id = ${String(body.upiId).trim()},
       bank_name = ${body.bankName ?? ""},
       account_holder_name = ${body.accountHolderName ?? ""},

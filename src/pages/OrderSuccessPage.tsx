@@ -97,7 +97,7 @@ export const OrderSuccessPage: React.FC = () => {
             Order Confirmed!
           </h1>
           <p className="text-amber-100 text-lg max-w-xl mx-auto mb-8">
-            Thank you for dining with Kesari Foods. Your order has been received
+            Thank you for dining with Urban Delights. Your order has been received
             and our kitchen is preparing it with love.
           </p>
 

@@ -43,7 +43,7 @@ export type OrderStatus = "received" | "preparing" | "ready" | "served" | "compl
 
 export interface Order {
   id: string;
-  orderNumber: string; // e.g. "KF-1042"
+  orderNumber: string; // e.g. "UD-1042"
   orderType: OrderType;
   tableNumber?: string;
   customerName: string;
@@ -83,10 +83,10 @@ export interface OwnerSettings {
 }
 
 export const DEFAULT_OWNER_SETTINGS: OwnerSettings = {
-  businessName: "Kesari Foods",
+  businessName: "Urban Delights",
   upiId: "kesarifoods@okhdfcbank",
   bankName: "HDFC Bank",
-  accountHolderName: "Kesari Foods",
+  accountHolderName: "Urban Delights",
   accountNumber: "",
   ifsc: "",
   scannerImageUrl: "",
@@ -101,7 +101,7 @@ export const DEFAULT_OWNER_SETTINGS: OwnerSettings = {
 export function buildUpiLink(settings: OwnerSettings, amount: number, note?: string): string {
   const params = new URLSearchParams({
     pa: settings.upiId.trim(),
-    pn: settings.businessName.trim() || "Kesari Foods",
+    pn: settings.businessName.trim() || "Urban Delights",
     am: amount.toFixed(2),
     cu: "INR",
   });
@@ -110,11 +110,11 @@ export function buildUpiLink(settings: OwnerSettings, amount: number, note?: str
 }
 
 export const RESTAURANT_INFO = {
-  name: "Kesari Foods",
+  name: "Urban Delights",
   tagline: "Small-Town Warmth, Royal Saffron Traditions",
   address: "14 Mandir Marg, Near Clock Tower, Heritage Town",
   phone: "+91 98234 56789",
-  email: "namaste@kesarifoods.com",
+  email: "namaste@urbandelights.com",
   timing: "11:00 AM – 11:00 PM (Daily)",
   avgOrderTime: "18-25 mins",
   fssaiNumber: "10822003001842",
@@ -122,7 +122,7 @@ export const RESTAURANT_INFO = {
 
 export const MENU_CATEGORIES = [
   { id: "all", label: "All Delights", icon: "UtensilsCrossed" },
-  { id: "specials", label: "Kesari Specials", icon: "Crown" },
+  { id: "specials", label: "Urban Specials", icon: "Crown" },
   { id: "starters", label: "Starters & Chaat", icon: "Flame" },
   { id: "mains", label: "Royal Mains", icon: "Soup" },
   { id: "tiffin", label: "Tiffin & South", icon: "Coffee" },
@@ -533,7 +533,7 @@ export const MENU_ITEMS: MenuItem[] = [
 export const INITIAL_ORDERS: Order[] = [
   {
     id: "ord-101",
-    orderNumber: "KF-1041",
+    orderNumber: "UD-1041",
     orderType: "dine-in",
     tableNumber: "T-05",
     customerName: "Sharma Family",
@@ -576,7 +576,7 @@ export const INITIAL_ORDERS: Order[] = [
   },
   {
     id: "ord-102",
-    orderNumber: "KF-1042",
+    orderNumber: "UD-1042",
     orderType: "dine-in",
     tableNumber: "T-02",
     customerName: "Rohan Verma",
@@ -611,7 +611,7 @@ export const INITIAL_ORDERS: Order[] = [
   },
   {
     id: "ord-103",
-    orderNumber: "KF-1043",
+    orderNumber: "UD-1043",
     orderType: "delivery",
     customerName: "Ananya Patel",
     customerPhone: "9988776655",

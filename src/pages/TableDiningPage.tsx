@@ -43,7 +43,7 @@ const TableDiningPage: React.FC = () => {
   useEffect(() => {
     setSelectedTable(formattedTableNumber);
     setOrderType("dine-in");
-    toast.success(`Welcome to Kesari Foods!`, {
+    toast.success(`Welcome to Urban Delights!`, {
       description: `You are connected to Table ${formattedTableNumber} (${tableData.section}).`,
     });
   }, [formattedTableNumber, setSelectedTable, setOrderType, tableData.section]);
@@ -63,7 +63,7 @@ const TableDiningPage: React.FC = () => {
           </div>
 
           <h1 className="font-serif text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Welcome to Kesari Foods
+            Welcome to Urban Delights
           </h1>
 
           <div className="flex items-center justify-center gap-3 pt-1">

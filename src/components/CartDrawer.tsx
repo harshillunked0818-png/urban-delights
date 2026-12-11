@@ -88,7 +88,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 Nothing in your cart yet
               </h3>
               <p className="text-stone-500 text-sm max-w-xs mx-auto mb-6">
-                Browse our menu and add your favorite Kesari Foods dishes to
+                Browse our menu and add your favorite Urban Delights dishes to
                 place an order.
               </p>
               <Button

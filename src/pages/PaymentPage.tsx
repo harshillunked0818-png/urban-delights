@@ -62,7 +62,7 @@ const PAYMENT_METHODS: PaymentMethodOption[] = [
   },
   {
     id: "wallet",
-    label: "Kesari Wallet",
+    label: "Urban Wallet",
     icon: QrCode,
     description: "Use your stored wallet balance",
   },
@@ -128,7 +128,7 @@ export const PaymentPage: React.FC = () => {
     );
   }
 
-  const upiLink = buildUpiLink(ownerSettings, order.total, `Kesari Foods ${order.orderNumber}`);
+  const upiLink = buildUpiLink(ownerSettings, order.total, `Urban Delights ${order.orderNumber}`);
 
   const finishPaid = async (refId?: string) => {
     try {
@@ -475,7 +475,7 @@ export const PaymentPage: React.FC = () => {
                       <Smartphone className="w-5 h-5 text-kesari-600" />
                       <div>
                         <div className="font-medium text-stone-900 text-sm">
-                          Kesari Wallet Balance
+                          Urban Wallet Balance
                         </div>
                         <div className="text-xs text-kesari-700">
                           ₹500.00 available

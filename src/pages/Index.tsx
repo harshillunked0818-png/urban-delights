@@ -54,7 +54,7 @@ export const Index: React.FC = () => {
               </div>
               <div>
                 <div className="font-serif font-bold text-xl text-kesari-900 tracking-tight">
-                  Kesari Foods
+                  Urban Delights
                 </div>
                 <div className="text-[10px] text-kesari-600 font-medium uppercase tracking-wider">
                   Small-Town Warmth
@@ -138,7 +138,7 @@ export const Index: React.FC = () => {
             </div>
 
             <h1 className="font-serif text-5xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-kesari-900 mb-6 leading-tight">
-              Kesari Foods
+              Urban Delights
             </h1>
             <p className="text-lg sm:text-xl text-stone-700 max-w-2xl mx-auto mb-10 leading-relaxed">
               Authentic small-town Indian delicacies, royal saffron traditions,
@@ -193,8 +193,8 @@ export const Index: React.FC = () => {
               Taste Our Signature Dishes
             </h2>
             <p className="text-stone-600 max-w-2xl mx-auto">
-              Handpicked chef specials and best-sellers that define Kesari
-              Foods. Perfect for your first visit.
+              Handpicked chef specials and best-sellers that define Urban
+              Delights. Perfect for your first visit.
             </p>
           </div>
 
@@ -280,7 +280,7 @@ export const Index: React.FC = () => {
             </h2>
             <p className="text-stone-600 max-w-2xl mx-auto">
               Whether you're dining in or ordering online, getting your favorite
-              Kesari Foods dishes is effortless.
+              Urban Delights dishes is effortless.
             </p>
           </div>
 
@@ -337,7 +337,7 @@ export const Index: React.FC = () => {
               <div className="relative rounded-3xl overflow-hidden border border-white/60 bg-white/40 backdrop-blur-sm">
                 <img
                   src="https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=800&q=80"
-                  alt="Kesari Foods restaurant interior"
+                  alt="Urban Delights restaurant interior"
                   className="w-full h-full object-cover opacity-90"
                 />
               </div>
@@ -358,7 +358,7 @@ export const Index: React.FC = () => {
                 A Taste of Tradition Since 1955
               </h2>
               <p className="text-stone-600 text-lg leading-relaxed mb-6">
-                Nestled in the heart of Heritage Town, Kesari Foods has been
+                Nestled in the heart of Heritage Town, Urban Delights has been
                 serving generations of families with recipes passed down through
                 three generations. From our signature Royal Kesari Halwa to the
                 aromatic Handi Dum Biryani, every dish is prepared with love,
@@ -443,7 +443,7 @@ export const Index: React.FC = () => {
                   <Flame className="w-4 h-4" />
                 </div>
                 <div className="font-serif font-bold text-lg text-kesari-900">
-                  Kesari Foods
+                  Urban Delights
                 </div>
               </div>
               <p className="text-stone-600 text-sm leading-relaxed max-w-xs">
@@ -524,7 +524,7 @@ export const Index: React.FC = () => {
 
           <div className="border-t border-kesari-100 pt-8 text-center">
             <p className="text-xs text-stone-500">
-              © {new Date().getFullYear()} Kesari Foods. All rights reserved.
+              © {new Date().getFullYear()} Urban Delights. All rights reserved.
               FSSAI License: {RESTAURANT_INFO.fssaiNumber}
             </p>
           </div>

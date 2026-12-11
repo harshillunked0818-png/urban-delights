@@ -16,7 +16,7 @@ export default defineHandler(async (event) => {
   const ownerUpiId = settingsRows[0]?.upi_id ?? "";
 
   const id = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const orderNumber = `KF-${Math.floor(1000 + Math.random() * 9000)}`;
+  const orderNumber = `UD-${Math.floor(1000 + Math.random() * 9000)}`;
 
   const rows = await sql`
     INSERT INTO orders (
