@@ -154,16 +154,8 @@ const TableQrStands: React.FC = () => {
                     <QRCodeSVG
                       value={tableUrl}
                       size={180}
-                      level="H"
+                      level="M"
                       includeMargin={true}
-                      imageSettings={{
-                        src: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=80&q=80",
-                        x: undefined,
-                        y: undefined,
-                        height: 32,
-                        width: 32,
-                        excavate: true,
-                      }}
                     />
                   </div>
 
