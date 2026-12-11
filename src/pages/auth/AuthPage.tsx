@@ -37,7 +37,7 @@ export const AuthPage: React.FC = () => {
 
   const signOutAndGoHome = async () => {
     try {
-      await authClient.signOut({} as any);
+      await authClient.signOut({ fetchOptions: {} });
     } catch {
       /* already signed out */
     }
