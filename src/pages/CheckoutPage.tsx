@@ -87,7 +87,7 @@ export const CheckoutPage: React.FC = () => {
 
     setTimeout(() => {
       setIsPlacingOrder(false);
-      navigate(`/order-success/${order.id}`);
+      navigate(`/payment/${order.id}`);
     }, 800);
   };
 
