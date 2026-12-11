@@ -46,6 +46,7 @@ export const CheckoutPage: React.FC = () => {
     placeOrder,
     promoCode,
     appliedDiscountPercent,
+    ownerSettings,
   } = useRestaurant();
 
   const [formData, setFormData] = useState({
@@ -218,9 +219,9 @@ export const CheckoutPage: React.FC = () => {
                     </Label>
                     <div className="grid grid-cols-3 gap-3">
                       {[
-                        { id: "UPI / QR", label: "UPI / QR", icon: <QrCode className="w-4 h-4" /> },
-                        { id: "Cash on Counter", label: "Cash", icon: <CreditCard className="w-4 h-4" /> },
-                        { id: "Card", label: "Card", icon: <CreditCard className="w-4 h-4" /> },
+                        ...(ownerSettings.acceptUpi ? [{ id: "UPI / QR", label: "UPI / QR", icon: <QrCode className="w-4 h-4" /> }] : []),
+                        ...(ownerSettings.acceptCash ? [{ id: "Cash on Counter", label: "Cash", icon: <CreditCard className="w-4 h-4" /> }] : []),
+                        ...(ownerSettings.acceptCardAtCounter ? [{ id: "Card", label: "Card", icon: <CreditCard className="w-4 h-4" /> }] : []),
                       ].map((method) => {
                         const active = formData.paymentMethod === method.id;
                         return (
@@ -242,6 +243,12 @@ export const CheckoutPage: React.FC = () => {
                         );
                       })}
                     </div>
+                    {formData.paymentMethod === "UPI / QR" && (
+                      <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2">
+                        UPI payments go directly to <span className="font-semibold">{ownerSettings.businessName}</span> (
+                        <span className="font-mono">{ownerSettings.upiId}</span>) — {ownerSettings.bankName}.
+                      </p>
+                    )}
                   </div>
                 </form>
               </CardContent>

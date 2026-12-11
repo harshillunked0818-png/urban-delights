@@ -72,6 +72,12 @@ export const Index: React.FC = () => {
                 Table QR Stands
               </Link>
               <Link
+                to="/owner"
+                className="text-stone-700 hover:text-kesari-600 transition-colors"
+              >
+                Owner Console
+              </Link>
+              <Link
                 to="#about"
                 className="text-stone-700 hover:text-kesari-600 transition-colors"
               >
@@ -467,6 +473,11 @@ export const Index: React.FC = () => {
                 <li>
                   <Link to="#contact" className="hover:text-kesari-600 transition-colors">
                     Contact
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/owner" className="hover:text-kesari-600 transition-colors">
+                    Owner Console (Payments &amp; Tables)
                   </Link>
                 </li>
               </ul>

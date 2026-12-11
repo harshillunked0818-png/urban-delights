@@ -16,6 +16,7 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QRCodeSVG } from "qrcode.react";
+import { buildUpiLink } from "@/data/restaurantData";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -74,15 +75,12 @@ export const PaymentPage: React.FC = () => {
     orders,
     getOrderById,
     activeOrder,
-    cart,
-    subtotal,
-    tax,
-    deliveryFee,
-    discount,
-    total,
-    orderType,
-    selectedTable,
+    ownerSettings,
+    markOrderPaid,
   } = useRestaurant();
+
+  const [upiRefId, setUpiRefId] = useState("");
+  const [showRefEntry, setShowRefEntry] = useState(false);
 
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("upi");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -116,30 +114,45 @@ export const PaymentPage: React.FC = () => {
     );
   }
 
+  const upiLink = buildUpiLink(ownerSettings, order.total, `Kesari Foods ${order.orderNumber}`);
+
+  const finishPaid = (refId?: string) => {
+    markOrderPaid(order.id, refId || undefined);
+    setPaymentStatus("success");
+    toast.success("Payment confirmed!", {
+      description: `₹${order.total.toFixed(2)} sent to ${ownerSettings.businessName} (${ownerSettings.upiId}).`,
+    });
+    setTimeout(() => navigate(`/order-success/${order.id}`), 1200);
+  };
+
   const handlePay = () => {
+    // UPI: money goes directly to the owner's bank via their UPI ID / scanner.
+    // Customer pays in their UPI app, then confirms with the reference ID.
+    if (paymentMethod === "upi") {
+      setShowRefEntry(true);
+      toast.info("Pay in your UPI app, then confirm below", {
+        description: `Amount ₹${order.total.toFixed(2)} is pre-filled to ${ownerSettings.upiId}.`,
+      });
+      return;
+    }
     setIsProcessing(true);
     setPaymentStatus("idle");
-
-    // Simulate payment processing (2-3 seconds)
     setTimeout(() => {
-      const success = Math.random() > 0.1; // 90% success rate for demo
+      setIsProcessing(false);
+      finishPaid();
+    }, 1800);
+  };
 
-      if (success) {
-        setPaymentStatus("success");
-        toast.success("Payment successful!", {
-          description: `Your payment of ₹${order.total.toFixed(2)} has been processed.`,
-        });
-        setTimeout(() => {
-          navigate(`/order-success/${order.id}`);
-        }, 1500);
-      } else {
-        setPaymentStatus("failed");
-        setIsProcessing(false);
-        toast.error("Payment failed", {
-          description: "Please try again with a different payment method.",
-        });
-      }
-    }, 2500);
+  const handleConfirmUpiPaid = () => {
+    if (upiRefId.trim().length < 6) {
+      toast.error("Please enter the UPI reference / transaction ID from your UPI app");
+      return;
+    }
+    setIsProcessing(true);
+    setTimeout(() => {
+      setIsProcessing(false);
+      finishPaid(upiRefId.trim());
+    }, 900);
   };
 
   const formatCardNumber = (value: string) => {
@@ -240,29 +253,74 @@ export const PaymentPage: React.FC = () => {
                       </div>
                     </div>
 
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                      Paying <span className="font-bold">{ownerSettings.businessName}</span> •{" "}
+                      <span className="font-mono font-semibold">{ownerSettings.upiId}</span> ({ownerSettings.bankName}).
+                      Money goes directly to the restaurant's bank account.
+                    </div>
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <div className="space-y-3">
                         <Label className="text-sm font-medium text-stone-700">
-                          UPI ID (VPA)
+                          Pay to this UPI ID
                         </Label>
-                        <Input
-                          placeholder="name@upi"
-                          className="rounded-xl border-kesari-200 focus-visible:ring-kesari-500"
-                        />
+                        <div className="flex gap-2">
+                          <Input
+                            value={ownerSettings.upiId}
+                            readOnly
+                            className="rounded-xl border-kesari-200 bg-stone-50 font-mono text-sm"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="rounded-xl shrink-0"
+                            onClick={async () => {
+                              try { await navigator.clipboard.writeText(ownerSettings.upiId); toast.success("UPI ID copied"); } catch { toast.error("Copy failed"); }
+                            }}
+                          >
+                            Copy
+                          </Button>
+                        </div>
+                        <a href={upiLink} className="block">
+                          <Button type="button" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold">
+                            <Smartphone className="w-4 h-4 mr-2" /> Pay ₹{order.total.toFixed(2)} with my UPI app
+                          </Button>
+                        </a>
                         <p className="text-xs text-stone-500">
-                          Enter your UPI ID to receive a payment request
+                          Opens PhonePe / GPay / Paytm with the amount pre-filled to the restaurant.
                         </p>
+
+                        {showRefEntry && (
+                          <div className="space-y-2 p-3 rounded-xl bg-kesari-50 border border-kesari-200">
+                            <Label className="text-sm font-semibold text-kesari-800">Paid? Enter UPI reference ID</Label>
+                            <Input
+                              value={upiRefId}
+                              onChange={(e) => setUpiRefId(e.target.value)}
+                              placeholder="e.g. 412345678901"
+                              className="rounded-xl bg-white font-mono"
+                            />
+                            <p className="text-[11px] text-stone-500">Find it in your UPI app → transaction details → UPI Ref / Txn ID.</p>
+                            <Button type="button" onClick={handleConfirmUpiPaid} disabled={isProcessing} className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold">
+                              {isProcessing ? <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Confirming…</span> : "I've Paid — Confirm Order"}
+                            </Button>
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex flex-col items-center justify-center p-6 bg-white rounded-2xl border-2 border-dashed border-kesari-200">
-                        <QRCodeSVG
-                          value={`upi://pay?pa=kesarifoods@upi&pn=Kesari Foods&am=${order.total}&cu=INR`}
-                          size={160}
-                          level="H"
-                        />
-                        <p className="mt-3 text-xs text-stone-500 text-center">
-                          Scan with any UPI app
-                        </p>
+                        {ownerSettings.scannerImageUrl ? (
+                          <>
+                            <img src={ownerSettings.scannerImageUrl} alt="Restaurant scanner" className="w-44 h-44 object-contain rounded-xl" />
+                            <p className="mt-3 text-xs text-stone-500 text-center">Scan the restaurant's scanner with any UPI app</p>
+                          </>
+                        ) : (
+                          <>
+                            <QRCodeSVG value={upiLink} size={160} level="H" />
+                            <p className="mt-3 text-xs text-stone-500 text-center">
+                              Scan with any UPI app — ₹{order.total.toFixed(2)} pre-filled
+                            </p>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -449,6 +507,11 @@ export const PaymentPage: React.FC = () => {
                       Payment was not successful. Please check your details and try again.
                     </p>
                   </div>
+                )}
+                {paymentMethod === "upi" && !showRefEntry && (
+                  <p className="mt-3 text-xs text-stone-500 text-center">
+                    Tap “Pay Now” after scanning / paying in your UPI app to confirm with your reference ID.
+                  </p>
                 )}
               </CardFooter>
             </Card>

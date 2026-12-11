@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { MenuItem, Order, OrderItem, OrderStatus, OrderType, INITIAL_ORDERS } from "@/data/restaurantData";
+import { MenuItem, Order, OrderItem, OrderStatus, OrderType, INITIAL_ORDERS, OwnerSettings, DEFAULT_OWNER_SETTINGS } from "@/data/restaurantData";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 
@@ -47,6 +47,14 @@ interface RestaurantContextType {
   waiterCalls: WaiterCall[];
   callWaiter: (tableNumber: string, type: WaiterCall["type"], message?: string) => void;
   resolveWaiterCall: (callId: string) => void;
+
+  // Owner infra: bank / UPI routing + payment verification
+  ownerSettings: OwnerSettings;
+  updateOwnerSettings: (patch: Partial<OwnerSettings>) => void;
+  markOrderPaid: (orderId: string, paymentId?: string) => void;
+  verifyOrderPayment: (orderId: string, verified: boolean) => void;
+  deleteOrder: (orderId: string) => void;
+  clearWaiterCall: (callId: string) => void;
 }
 
 const RestaurantContext = createContext<RestaurantContextType | undefined>(undefined);
@@ -56,6 +64,7 @@ const ORDERS_STORAGE_KEY = "kesari_orders_v1";
 const TABLE_STORAGE_KEY = "kesari_table_v1";
 const ORDER_TYPE_STORAGE_KEY = "kesari_order_type_v1";
 const CALLS_STORAGE_KEY = "kesari_waiter_calls_v1";
+const OWNER_SETTINGS_KEY = "kesari_owner_settings_v1";
 
 export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Cart state
@@ -139,6 +148,68 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       return [];
     }
   });
+
+  // Owner settings (bank / UPI routing) — persisted on this device
+  const [ownerSettings, setOwnerSettings] = useState<OwnerSettings>(() => {
+    try {
+      const saved = localStorage.getItem(OWNER_SETTINGS_KEY);
+      return saved ? { ...DEFAULT_OWNER_SETTINGS, ...JSON.parse(saved) } : DEFAULT_OWNER_SETTINGS;
+    } catch {
+      return DEFAULT_OWNER_SETTINGS;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(OWNER_SETTINGS_KEY, JSON.stringify(ownerSettings));
+    } catch (e) {
+      console.error(e);
+    }
+  }, [ownerSettings]);
+
+  const updateOwnerSettings = (patch: Partial<OwnerSettings>) => {
+    setOwnerSettings((prev) => ({ ...prev, ...patch }));
+    toast.success("Owner settings saved", {
+      description: "Customer payments will now route to your updated bank / UPI details.",
+    });
+  };
+
+  const markOrderPaid = (orderId: string, paymentId?: string) => {
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === orderId
+          ? {
+              ...o,
+              paymentStatus: "paid" as const,
+              paymentId: paymentId || o.paymentId,
+              paidAt: new Date().toISOString(),
+              paidToUpiId: ownerSettings.upiId,
+            }
+          : o
+      )
+    );
+    if (activeOrder && activeOrder.id === orderId) {
+      setActiveOrder((prev) =>
+        prev ? { ...prev, paymentStatus: "paid" as const, paymentId: paymentId || prev.paymentId, paidAt: new Date().toISOString(), paidToUpiId: ownerSettings.upiId } : null
+      );
+    }
+  };
+
+  const verifyOrderPayment = (orderId: string, verified: boolean) => {
+    setOrders((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, paymentVerifiedByOwner: verified } : o))
+    );
+    toast.success(verified ? "Payment verified in your bank ✓" : "Payment marked unverified");
+  };
+
+  const deleteOrder = (orderId: string) => {
+    setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    toast.info("Order removed from dashboard");
+  };
+
+  const clearWaiterCall = (callId: string) => {
+    setWaiterCalls((prev) => prev.filter((c) => c.id !== callId));
+  };
 
   // Save to localStorage
   useEffect(() => {
@@ -292,7 +363,10 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       estimatedMinutes: orderType === "delivery" ? 35 : 18,
       notes: customer.notes,
       paymentMethod: customer.paymentMethod || "UPI / QR",
-      paymentStatus: "paid",
+      // Cash/card-at-counter orders start as pending until the owner confirms receipt.
+      // UPI orders are confirmed on the payment screen (customer taps "I've Paid").
+      paymentStatus: "pending",
+      paidToUpiId: ownerSettings.upiId,
     };
 
     setOrders((prev) => [newOrder, ...prev]);
@@ -390,6 +464,12 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         waiterCalls,
         callWaiter,
         resolveWaiterCall,
+        ownerSettings,
+        updateOwnerSettings,
+        markOrderPaid,
+        verifyOrderPayment,
+        deleteOrder,
+        clearWaiterCall,
       }}
     >
       {children}

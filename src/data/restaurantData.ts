@@ -61,6 +61,54 @@ export interface Order {
   notes?: string;
   paymentMethod: "UPI / QR" | "Cash on Counter" | "Card";
   paymentStatus: "paid" | "pending";
+  paymentId?: string; // UPI txn / reference id entered by customer
+  paidAt?: string;
+  paidToUpiId?: string; // owner's UPI ID the money was sent to
+  paymentVerifiedByOwner?: boolean;
+}
+
+export interface OwnerSettings {
+  businessName: string; // payee name shown in UPI apps
+  upiId: string; // owner's UPI ID (VPA) — money lands directly in owner's bank
+  bankName: string;
+  accountHolderName: string;
+  accountNumber: string;
+  ifsc: string;
+  scannerImageUrl?: string; // owner's own printed scanner / QR standee photo
+  acceptUpi: boolean;
+  acceptCash: boolean;
+  acceptCardAtCounter: boolean;
+  ownerPin: string; // "" = no lock
+  ownerPhone: string;
+  settlementNote: string;
+}
+
+export const DEFAULT_OWNER_SETTINGS: OwnerSettings = {
+  businessName: "Kesari Foods",
+  upiId: "kesarifoods@okhdfcbank",
+  bankName: "HDFC Bank",
+  accountHolderName: "Kesari Foods",
+  accountNumber: "",
+  ifsc: "",
+  scannerImageUrl: "",
+  acceptUpi: true,
+  acceptCash: true,
+  acceptCardAtCounter: true,
+  ownerPin: "",
+  ownerPhone: "+91 98234 56789",
+  settlementNote: "All UPI payments go directly to the owner's bank account.",
+};
+
+/** Build a UPI deep-link that pays the OWNER's UPI ID directly. */
+export function buildUpiLink(settings: OwnerSettings, amount: number, note?: string): string {
+  const params = new URLSearchParams({
+    pa: settings.upiId.trim(),
+    pn: settings.businessName.trim() || "Kesari Foods",
+    am: amount.toFixed(2),
+    cu: "INR",
+  });
+  if (note) params.set("tn", note);
+  return `upi://pay?${params.toString()}`;
 }
 
 export const RESTAURANT_INFO = {
