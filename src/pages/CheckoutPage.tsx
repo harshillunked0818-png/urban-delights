@@ -24,6 +24,7 @@ import {
   Utensils,
   ShoppingBag,
   ArrowLeft,
+  ArrowRight,
   Clock,
 } from "lucide-react";
 import { toast } from "sonner";
