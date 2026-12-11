@@ -104,6 +104,40 @@ export const OwnerDashboard: React.FC = () => {
   const [nowTick, setNowTick] = useState(Date.now());
   const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem("kesari_owner_unlocked") === "1");
   const [pinInput, setPinInput] = useState("");
+  const [pinAttempts, setPinAttempts] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState(0);
+
+  const tryUnlock = () => {
+    if (Date.now() < lockedUntil) {
+      toast.error("Too many wrong attempts. Wait a moment and try again.");
+      return;
+    }
+    if (pinInput === ownerSettings.ownerPin) {
+      sessionStorage.setItem("kesari_owner_unlocked", "1");
+      setUnlocked(true);
+      setPinInput("");
+      setPinAttempts(0);
+      toast.success("Welcome back, Owner");
+    } else {
+      const next = pinAttempts + 1;
+      setPinAttempts(next);
+      setPinInput("");
+      if (next >= 5) {
+        setLockedUntil(Date.now() + 30000);
+        setPinAttempts(0);
+        toast.error("Too many wrong PINs — locked for 30 seconds");
+      } else {
+        toast.error(`Incorrect PIN (${5 - next} attempts left)`);
+      }
+    }
+  };
+
+  const lockNow = () => {
+    sessionStorage.removeItem("kesari_owner_unlocked");
+    setUnlocked(false);
+    setPinInput("");
+    toast.info("Owner Console locked");
+  };
   const prevOpenCalls = useRef(0);
 
   // Settings draft
@@ -170,8 +204,9 @@ export const OwnerDashboard: React.FC = () => {
     });
   }, [orders, orderFilter, search]);
 
-  /* ---------- PIN lock ---------- */
-  if (ownerSettings.ownerPin && !unlocked) {
+  /* ---------- PIN lock (always on — renders nothing sensitive until unlocked) ---------- */
+  if (!unlocked) {
+    const isLockedOut = Date.now() < lockedUntil;
     return (
       <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center px-4">
         <Card className="w-full max-w-sm border-kesari-100 rounded-3xl shadow-lg">
@@ -181,36 +216,32 @@ export const OwnerDashboard: React.FC = () => {
             </div>
             <div>
               <h1 className="font-serif text-xl font-bold text-kesari-900">Owner Console Locked</h1>
-              <p className="text-sm text-stone-500 mt-1">Enter your owner PIN to manage payments & table service.</p>
+              <p className="text-sm text-stone-500 mt-1">This area is for the restaurant owner only. Enter your owner PIN to manage payments &amp; table service.</p>
             </div>
             <Input
               type="password"
               inputMode="numeric"
               value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
+              disabled={isLockedOut}
+              onChange={(e) => setPinInput(e.target.value.replace(/[^\d]/g, "").slice(0, 6))}
               placeholder="Owner PIN"
               className="rounded-xl text-center text-lg tracking-widest"
               onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  if (pinInput === ownerSettings.ownerPin) {
-                    sessionStorage.setItem("kesari_owner_unlocked", "1");
-                    setUnlocked(true);
-                  } else toast.error("Incorrect PIN");
-                }
+                if (e.key === "Enter") tryUnlock();
               }}
             />
+            {isLockedOut && (
+              <p className="text-xs text-red-600 font-medium">Too many wrong attempts — please wait 30 seconds.</p>
+            )}
             <Button
-              className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold"
-              onClick={() => {
-                if (pinInput === ownerSettings.ownerPin) {
-                  sessionStorage.setItem("kesari_owner_unlocked", "1");
-                  setUnlocked(true);
-                } else toast.error("Incorrect PIN");
-              }}
+              className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold disabled:opacity-50"
+              disabled={isLockedOut || !pinInput}
+              onClick={tryUnlock}
             >
               Unlock Dashboard
             </Button>
             <Link to="/" className="block text-sm text-stone-500 hover:text-kesari-600">← Back to website</Link>
+            <p className="text-[11px] text-stone-400">First time? Default PIN is 1234 — change it in Settings after unlocking.</p>
           </CardContent>
         </Card>
       </div>
@@ -360,6 +391,9 @@ export const OwnerDashboard: React.FC = () => {
                 <Printer className="w-4 h-4 mr-1" /> QR Stands
               </Button>
             </Link>
+            <Button size="sm" variant="outline" className="rounded-xl border-stone-200 text-stone-600 font-semibold" onClick={lockNow}>
+              <Lock className="w-4 h-4 mr-1" /> Lock
+            </Button>
           </div>
         </div>
       </header>
@@ -737,9 +771,9 @@ export const OwnerDashboard: React.FC = () => {
                       <Input value={draft.ownerPhone} onChange={(e) => setDraft({ ...draft, ownerPhone: e.target.value })} className="rounded-xl" placeholder="+91 …" />
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Owner PIN lock (optional)</Label>
-                      <Input value={draft.ownerPin} onChange={(e) => setDraft({ ...draft, ownerPin: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })} className="rounded-xl" placeholder="Leave blank = no lock" inputMode="numeric" type="password" />
-                      <p className="text-[11px] text-stone-400">Set a PIN so customers can’t open this console. Stored only on this device.</p>
+                      <Label>Owner PIN lock (required)</Label>
+                      <Input value={draft.ownerPin} onChange={(e) => setDraft({ ...draft, ownerPin: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })} className="rounded-xl" placeholder="Set a 4–6 digit PIN" inputMode="numeric" type="password" />
+                      <p className="text-[11px] text-stone-400">Required — the console stays locked without it. Change the default 1234 to your own PIN and tap Save.</p>
                     </div>
                   </div>
 
@@ -765,6 +799,7 @@ export const OwnerDashboard: React.FC = () => {
                       className="bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold px-6"
                       onClick={() => {
                         if (!draft.upiId.includes("@")) { toast.error("UPI ID must contain @ — e.g. name@okhdfcbank"); return; }
+                        if (!draft.ownerPin || draft.ownerPin.length < 4) { toast.error("Set a 4–6 digit owner PIN — the console cannot be left unlocked"); return; }
                         updateOwnerSettings(draft);
                       }}
                     >

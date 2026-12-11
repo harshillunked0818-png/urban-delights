@@ -153,7 +153,11 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [ownerSettings, setOwnerSettings] = useState<OwnerSettings>(() => {
     try {
       const saved = localStorage.getItem(OWNER_SETTINGS_KEY);
-      return saved ? { ...DEFAULT_OWNER_SETTINGS, ...JSON.parse(saved) } : DEFAULT_OWNER_SETTINGS;
+      if (!saved) return DEFAULT_OWNER_SETTINGS;
+      const parsed = { ...DEFAULT_OWNER_SETTINGS, ...JSON.parse(saved) };
+      // Migrate old installs that had no PIN lock: force the default PIN on.
+      if (!parsed.ownerPin) parsed.ownerPin = DEFAULT_OWNER_SETTINGS.ownerPin;
+      return parsed;
     } catch {
       return DEFAULT_OWNER_SETTINGS;
     }
@@ -168,6 +172,11 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [ownerSettings]);
 
   const updateOwnerSettings = (patch: Partial<OwnerSettings>) => {
+    // Never allow saving an empty PIN — the console must always stay locked.
+    if (patch.ownerPin !== undefined && !patch.ownerPin.trim()) {
+      toast.error("Owner PIN cannot be empty. Set a PIN to keep the console locked.");
+      return;
+    }
     setOwnerSettings((prev) => ({ ...prev, ...patch }));
     toast.success("Owner settings saved", {
       description: "Customer payments will now route to your updated bank / UPI details.",

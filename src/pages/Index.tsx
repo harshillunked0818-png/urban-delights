@@ -75,12 +75,6 @@ export const Index: React.FC = () => {
               >
                 Table QR Stands
               </Link>
-              <Link
-                to="/owner"
-                className="text-stone-700 hover:text-kesari-600 transition-colors"
-              >
-                Owner Console
-              </Link>
               <button
                 type="button"
                 onClick={() => scrollToSection("about")}
@@ -488,11 +482,6 @@ export const Index: React.FC = () => {
                   >
                     Contact
                   </button>
-                </li>
-                <li>
-                  <Link to="/owner" className="hover:text-kesari-600 transition-colors">
-                    Owner Console (Payments &amp; Tables)
-                  </Link>
                 </li>
               </ul>
             </div>
