@@ -38,6 +38,10 @@ export const Index: React.FC = () => {
     navigate("/menu");
   };
 
+  const scrollToSection = (id: string) => {
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   return (
     <div className="min-h-screen bg-[#FFFDF9] text-stone-900">
       {/* Navigation Bar */}
@@ -77,18 +81,20 @@ export const Index: React.FC = () => {
               >
                 Owner Console
               </Link>
-              <Link
-                to="#about"
-                className="text-stone-700 hover:text-kesari-600 transition-colors"
+              <button
+                type="button"
+                onClick={() => scrollToSection("about")}
+                className="text-stone-700 hover:text-kesari-600 transition-colors cursor-pointer"
               >
                 About
-              </Link>
-              <Link
-                to="#contact"
-                className="text-stone-700 hover:text-kesari-600 transition-colors"
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection("contact")}
+                className="text-stone-700 hover:text-kesari-600 transition-colors cursor-pointer"
               >
                 Contact
-              </Link>
+              </button>
             </div>
 
             <div className="flex items-center gap-3">
@@ -327,8 +333,8 @@ export const Index: React.FC = () => {
         </div>
       </section>
 
-      {/* About Section */}
-      <section id="about" className="py-20 lg:py-24">
+      {/* About Section — "Our Story" */}
+      <section id="about" className="py-20 lg:py-24 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             <div className="relative">
@@ -401,7 +407,7 @@ export const Index: React.FC = () => {
       </section>
 
       {/* Contact / CTA Section */}
-      <section id="contact" className="py-20">
+      <section className="py-20">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="bg-gradient-to-r from-kesari-600 via-kesari-500 to-amber-600 rounded-3xl p-8 sm:p-12 text-white relative overflow-hidden shadow-xl shadow-kesari-500/30">
             <div className="absolute top-0 left-0 w-full h-full bg-[url('https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=800&q=80')] bg-cover bg-center opacity-20"></div>
@@ -433,8 +439,8 @@ export const Index: React.FC = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-kesari-100 bg-white py-12">
+      {/* Footer — Contact destination */}
+      <footer id="contact" className="border-t border-kesari-100 bg-white py-12 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
             <div className="col-span-1 md:col-span-1">
@@ -466,14 +472,22 @@ export const Index: React.FC = () => {
                   </Link>
                 </li>
                 <li>
-                  <Link to="#about" className="hover:text-kesari-600 transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("about")}
+                    className="hover:text-kesari-600 transition-colors cursor-pointer"
+                  >
                     About Us
-                  </Link>
+                  </button>
                 </li>
                 <li>
-                  <Link to="#contact" className="hover:text-kesari-600 transition-colors">
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection("contact")}
+                    className="hover:text-kesari-600 transition-colors cursor-pointer"
+                  >
                     Contact
-                  </Link>
+                  </button>
                 </li>
                 <li>
                   <Link to="/owner" className="hover:text-kesari-600 transition-colors">
