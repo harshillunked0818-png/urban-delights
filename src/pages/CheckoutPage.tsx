@@ -28,6 +28,7 @@ import {
   Clock,
 } from "lucide-react";
 import { toast } from "sonner";
+import type { OrderType } from "@/data/restaurantData";
 
 export const CheckoutPage: React.FC = () => {
   const navigate = useNavigate();
@@ -60,7 +61,7 @@ export const CheckoutPage: React.FC = () => {
 
   const isEmpty = cart.length === 0;
 
-  const handlePlaceOrder = (e: React.FormEvent) => {
+  const handlePlaceOrder = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!formData.customerName.trim()) {
@@ -78,18 +79,20 @@ export const CheckoutPage: React.FC = () => {
 
     setIsPlacingOrder(true);
 
-    const order = placeOrder({
-      name: formData.customerName,
-      phone: formData.customerPhone,
-      address: formData.deliveryAddress || undefined,
-      notes: formData.notes || undefined,
-      paymentMethod: formData.paymentMethod,
-    });
-
-    setTimeout(() => {
-      setIsPlacingOrder(false);
+    try {
+      const order = await placeOrder({
+        name: formData.customerName,
+        phone: formData.customerPhone,
+        address: formData.deliveryAddress || undefined,
+        notes: formData.notes || undefined,
+        paymentMethod: formData.paymentMethod,
+      });
       navigate(`/payment/${order.id}`);
-    }, 800);
+    } catch (err: any) {
+      toast.error(err?.message || "Could not place your order. Please try again.");
+    } finally {
+      setIsPlacingOrder(false);
+    }
   };
 
   if (isEmpty) {
@@ -218,11 +221,11 @@ export const CheckoutPage: React.FC = () => {
                       Payment Method
                     </Label>
                     <div className="grid grid-cols-3 gap-3">
-                      {[
-                        ...(ownerSettings.acceptUpi ? [{ id: "UPI / QR", label: "UPI / QR", icon: <QrCode className="w-4 h-4" /> }] : []),
-                        ...(ownerSettings.acceptCash ? [{ id: "Cash on Counter", label: "Cash", icon: <CreditCard className="w-4 h-4" /> }] : []),
-                        ...(ownerSettings.acceptCardAtCounter ? [{ id: "Card", label: "Card", icon: <CreditCard className="w-4 h-4" /> }] : []),
-                      ].map((method) => {
+                      {([
+                        ...(ownerSettings.acceptUpi ? [{ id: "UPI / QR" as const, label: "UPI / QR", icon: <QrCode className="w-4 h-4" /> }] : []),
+                        ...(ownerSettings.acceptCash ? [{ id: "Cash on Counter" as const, label: "Cash", icon: <CreditCard className="w-4 h-4" /> }] : []),
+                        ...(ownerSettings.acceptCardAtCounter ? [{ id: "Card" as const, label: "Card", icon: <CreditCard className="w-4 h-4" /> }] : []),
+                      ] as { id: "UPI / QR" | "Cash on Counter" | "Card"; label: string; icon: React.ReactNode }[]).map((method) => {
                         const active = formData.paymentMethod === method.id;
                         return (
                           <button
@@ -265,7 +268,7 @@ export const CheckoutPage: React.FC = () => {
               </CardHeader>
               <CardContent className="p-6 space-y-4">
                 <div className="grid grid-cols-3 gap-3">
-                  {[
+                  {([
                     {
                       id: "dine-in",
                       label: "Dine-In",
@@ -284,7 +287,7 @@ export const CheckoutPage: React.FC = () => {
                       icon: <Bike className="w-4 h-4" />,
                       desc: "Home delivery",
                     },
-                  ].map((mode) => {
+                  ] as { id: OrderType; label: string; icon: React.ReactNode; desc: string }[]).map((mode) => {
                     const active = orderType === mode.id;
                     return (
                       <button

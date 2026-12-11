@@ -25,7 +25,7 @@ import confetti from "canvas-confetti";
 export const OrderSuccessPage: React.FC = () => {
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
-  const { getOrderById, activeOrder, orders } = useRestaurant();
+  const { getOrderById, activeOrder, orders, fetchOrderById } = useRestaurant();
   const [order, setOrder] = useState<any>(null);
 
   useEffect(() => {
@@ -39,16 +39,26 @@ export const OrderSuccessPage: React.FC = () => {
       });
     } catch {}
 
-    // Find the order
-    const foundOrder = getOrderById(orderId || "") || activeOrder;
-    if (foundOrder) {
-      setOrder(foundOrder);
-    } else {
-      // Fallback: find by orderId in orders list
+    let cancelled = false;
+    (async () => {
+      // Find the order (cache first, then the database)
+      const foundOrder = getOrderById(orderId || "") || activeOrder;
+      if (foundOrder) {
+        if (!cancelled) setOrder(foundOrder);
+        return;
+      }
       const fallback = orders.find((o) => o.id === orderId || o.orderNumber === orderId);
-      setOrder(fallback || null);
-    }
-  }, [orderId, getOrderById, activeOrder, orders]);
+      if (fallback) {
+        if (!cancelled) setOrder(fallback);
+        return;
+      }
+      const fetched = await fetchOrderById(orderId || "");
+      if (!cancelled) setOrder(fetched);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [orderId, getOrderById, activeOrder, orders, fetchOrderById]);
 
   if (!order) {
     return (

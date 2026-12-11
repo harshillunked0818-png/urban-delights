@@ -40,6 +40,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
+import { authClient, useAuthSession } from "@/lib/auth-client";
 
 /* ---------------- helpers ---------------- */
 
@@ -87,6 +88,9 @@ export const OwnerDashboard: React.FC = () => {
   const navigate = useNavigate();
   const {
     orders,
+    ordersLoading,
+    refreshOrders,
+    refreshWaiterCalls,
     updateOrderStatus,
     waiterCalls,
     resolveWaiterCall,
@@ -98,45 +102,27 @@ export const OwnerDashboard: React.FC = () => {
     deleteOrder,
   } = useRestaurant();
 
+  // Real server-side login (Neon Auth) — the password is checked on the
+  // backend, never in the browser. No session = no console, no data.
+  const { data: session, isPending } = useAuthSession();
+  const isSignedIn = !!session?.user;
+
   const [tab, setTab] = useState("overview");
   const [orderFilter, setOrderFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [nowTick, setNowTick] = useState(Date.now());
-  const [unlocked, setUnlocked] = useState(() => sessionStorage.getItem("kesari_owner_unlocked") === "1");
-  const [pinInput, setPinInput] = useState("");
-  const [pinAttempts, setPinAttempts] = useState(0);
-  const [lockedUntil, setLockedUntil] = useState(0);
 
-  const tryUnlock = () => {
-    if (Date.now() < lockedUntil) {
-      toast.error("Too many wrong attempts. Wait a moment and try again.");
-      return;
+  // Once signed in, load the full owner data (orders, calls, full settings)
+  useEffect(() => {
+    if (isSignedIn) {
+      refreshOrders();
+      refreshWaiterCalls();
     }
-    if (pinInput === ownerSettings.ownerPin) {
-      sessionStorage.setItem("kesari_owner_unlocked", "1");
-      setUnlocked(true);
-      setPinInput("");
-      setPinAttempts(0);
-      toast.success("Welcome back, Owner");
-    } else {
-      const next = pinAttempts + 1;
-      setPinAttempts(next);
-      setPinInput("");
-      if (next >= 5) {
-        setLockedUntil(Date.now() + 30000);
-        setPinAttempts(0);
-        toast.error("Too many wrong PINs — locked for 30 seconds");
-      } else {
-        toast.error(`Incorrect PIN (${5 - next} attempts left)`);
-      }
-    }
-  };
+  }, [isSignedIn, refreshOrders, refreshWaiterCalls]);
 
-  const lockNow = () => {
-    sessionStorage.removeItem("kesari_owner_unlocked");
-    setUnlocked(false);
-    setPinInput("");
-    toast.info("Owner Console locked");
+  const lockNow = async () => {
+    await authClient.signOut({ fetchOptions: { onSuccess: () => navigate("/") } });
+    toast.info("Signed out of Owner Console");
   };
   const prevOpenCalls = useRef(0);
 
@@ -204,9 +190,21 @@ export const OwnerDashboard: React.FC = () => {
     });
   }, [orders, orderFilter, search]);
 
-  /* ---------- PIN lock (always on — renders nothing sensitive until unlocked) ---------- */
-  if (!unlocked) {
-    const isLockedOut = Date.now() < lockedUntil;
+  /* ---------- Server-side login gate (Neon Auth) ---------- */
+  if (isPending) {
+    return (
+      <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center px-4">
+        <div className="text-center space-y-3">
+          <div className="w-14 h-14 rounded-2xl bg-kesari-600 flex items-center justify-center mx-auto text-white animate-pulse">
+            <Lock className="w-6 h-6" />
+          </div>
+          <p className="text-sm text-stone-500">Checking your owner session…</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isSignedIn) {
     return (
       <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center px-4">
         <Card className="w-full max-w-sm border-kesari-100 rounded-3xl shadow-lg">
@@ -215,33 +213,22 @@ export const OwnerDashboard: React.FC = () => {
               <Lock className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="font-serif text-xl font-bold text-kesari-900">Owner Console Locked</h1>
-              <p className="text-sm text-stone-500 mt-1">This area is for the restaurant owner only. Enter your owner PIN to manage payments &amp; table service.</p>
+              <h1 className="font-serif text-xl font-bold text-kesari-900">Owner Console</h1>
+              <p className="text-sm text-stone-500 mt-1">
+                This area is for the restaurant owner only. Sign in with your owner account to manage
+                live orders, payments to your bank, and table service.
+              </p>
             </div>
-            <Input
-              type="password"
-              inputMode="numeric"
-              value={pinInput}
-              disabled={isLockedOut}
-              onChange={(e) => setPinInput(e.target.value.replace(/[^\d]/g, "").slice(0, 6))}
-              placeholder="Owner PIN"
-              className="rounded-xl text-center text-lg tracking-widest"
-              onKeyDown={(e) => {
-                if (e.key === "Enter") tryUnlock();
-              }}
-            />
-            {isLockedOut && (
-              <p className="text-xs text-red-600 font-medium">Too many wrong attempts — please wait 30 seconds.</p>
-            )}
             <Button
-              className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold disabled:opacity-50"
-              disabled={isLockedOut || !pinInput}
-              onClick={tryUnlock}
+              className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold"
+              onClick={() => navigate("/auth/sign-in")}
             >
-              Unlock Dashboard
+              <Lock className="w-4 h-4 mr-2" /> Sign in as Owner
             </Button>
+            <p className="text-[11px] text-stone-400">
+              First time? Create your owner account on the sign-in page, then come back here.
+            </p>
             <Link to="/" className="block text-sm text-stone-500 hover:text-kesari-600">← Back to website</Link>
-            <p className="text-[11px] text-stone-400">First time? Default PIN is 1234 — change it in Settings after unlocking.</p>
           </CardContent>
         </Card>
       </div>
@@ -392,7 +379,7 @@ export const OwnerDashboard: React.FC = () => {
               </Button>
             </Link>
             <Button size="sm" variant="outline" className="rounded-xl border-stone-200 text-stone-600 font-semibold" onClick={lockNow}>
-              <Lock className="w-4 h-4 mr-1" /> Lock
+              <Lock className="w-4 h-4 mr-1" /> Sign out
             </Button>
           </div>
         </div>
@@ -771,9 +758,12 @@ export const OwnerDashboard: React.FC = () => {
                       <Input value={draft.ownerPhone} onChange={(e) => setDraft({ ...draft, ownerPhone: e.target.value })} className="rounded-xl" placeholder="+91 …" />
                     </div>
                     <div className="space-y-1.5">
-                      <Label>Owner PIN lock (required)</Label>
-                      <Input value={draft.ownerPin} onChange={(e) => setDraft({ ...draft, ownerPin: e.target.value.replace(/[^\d]/g, "").slice(0, 6) })} className="rounded-xl" placeholder="Set a 4–6 digit PIN" inputMode="numeric" type="password" />
-                      <p className="text-[11px] text-stone-400">Required — the console stays locked without it. Change the default 1234 to your own PIN and tap Save.</p>
+                      <Label>Owner login</Label>
+                      <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm text-stone-600 flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span className="truncate">{session?.user?.email || "Signed in"}</span>
+                      </div>
+                      <p className="text-[11px] text-stone-400">Protected by your Neon Auth owner account — password is checked on the server, never in the browser.</p>
                     </div>
                   </div>
 
@@ -799,7 +789,6 @@ export const OwnerDashboard: React.FC = () => {
                       className="bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold px-6"
                       onClick={() => {
                         if (!draft.upiId.includes("@")) { toast.error("UPI ID must contain @ — e.g. name@okhdfcbank"); return; }
-                        if (!draft.ownerPin || draft.ownerPin.length < 4) { toast.error("Set a 4–6 digit owner PIN — the console cannot be left unlocked"); return; }
                         updateOwnerSettings(draft);
                       }}
                     >

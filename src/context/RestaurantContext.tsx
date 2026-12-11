@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
-import { MenuItem, Order, OrderItem, OrderStatus, OrderType, INITIAL_ORDERS, OwnerSettings, DEFAULT_OWNER_SETTINGS } from "@/data/restaurantData";
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
+import { MenuItem, Order, OrderItem, OrderStatus, OrderType, OwnerSettings, DEFAULT_OWNER_SETTINGS } from "@/data/restaurantData";
+import { api } from "@/lib/api";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
 
@@ -35,39 +36,40 @@ interface RestaurantContextType {
   selectedTable: string | null;
   setSelectedTable: (table: string | null) => void;
 
-  // Orders
+  // Orders (backed by Neon database via API)
   orders: Order[];
-  placeOrder: (customer: { name: string; phone: string; address?: string; notes?: string; paymentMethod?: "UPI / QR" | "Cash on Counter" | "Card" }) => Order;
-  updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  ordersLoading: boolean;
+  refreshOrders: () => Promise<void>;
+  placeOrder: (customer: { name: string; phone: string; address?: string; notes?: string; paymentMethod?: "UPI / QR" | "Cash on Counter" | "Card" }) => Promise<Order>;
+  updateOrderStatus: (orderId: string, status: OrderStatus) => Promise<void>;
   getOrderById: (orderId: string) => Order | undefined;
+  fetchOrderById: (orderId: string) => Promise<Order | null>;
   activeOrder: Order | null;
   setActiveOrder: (order: Order | null) => void;
 
-  // Waiter calls
+  // Waiter calls (backed by Neon database via API)
   waiterCalls: WaiterCall[];
-  callWaiter: (tableNumber: string, type: WaiterCall["type"], message?: string) => void;
-  resolveWaiterCall: (callId: string) => void;
+  refreshWaiterCalls: () => Promise<void>;
+  callWaiter: (tableNumber: string, type: WaiterCall["type"], message?: string) => Promise<void>;
+  resolveWaiterCall: (callId: string) => Promise<void>;
 
-  // Owner infra: bank / UPI routing + payment verification
+  // Owner infra: bank / UPI routing + payment verification (server-side)
   ownerSettings: OwnerSettings;
-  updateOwnerSettings: (patch: Partial<OwnerSettings>) => void;
-  markOrderPaid: (orderId: string, paymentId?: string) => void;
-  verifyOrderPayment: (orderId: string, verified: boolean) => void;
-  deleteOrder: (orderId: string) => void;
-  clearWaiterCall: (callId: string) => void;
+  updateOwnerSettings: (patch: Partial<OwnerSettings>) => Promise<void>;
+  markOrderPaid: (orderId: string, paymentId?: string) => Promise<void>;
+  verifyOrderPayment: (orderId: string, verified: boolean) => Promise<void>;
+  deleteOrder: (orderId: string) => Promise<void>;
+  clearWaiterCall: (callId: string) => Promise<void>;
 }
 
 const RestaurantContext = createContext<RestaurantContextType | undefined>(undefined);
 
 const CART_STORAGE_KEY = "kesari_cart_v1";
-const ORDERS_STORAGE_KEY = "kesari_orders_v1";
 const TABLE_STORAGE_KEY = "kesari_table_v1";
 const ORDER_TYPE_STORAGE_KEY = "kesari_order_type_v1";
-const CALLS_STORAGE_KEY = "kesari_waiter_calls_v1";
-const OWNER_SETTINGS_KEY = "kesari_owner_settings_v1";
 
 export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Cart state
+  // Cart state (device-local — fine, it's just the customer's basket)
   const [cart, setCart] = useState<OrderItem[]>(() => {
     try {
       const saved = localStorage.getItem(CART_STORAGE_KEY);
@@ -108,119 +110,125 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [promoCode, setPromoCode] = useState<string>("");
   const [appliedDiscountPercent, setAppliedDiscountPercent] = useState<number>(0);
 
-  // Orders state
-  const [orders, setOrders] = useState<Order[]>(() => {
-    try {
-      const saved = localStorage.getItem(ORDERS_STORAGE_KEY);
-      return saved ? JSON.parse(saved) : INITIAL_ORDERS;
-    } catch {
-      return INITIAL_ORDERS;
-    }
-  });
-
+  // Orders — loaded from the database (owner session required for the list)
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [activeOrder, setActiveOrder] = useState<Order | null>(null);
 
-  // Waiter calls
-  const [waiterCalls, setWaiterCalls] = useState<WaiterCall[]>(() => {
-    try {
-      const saved = localStorage.getItem(CALLS_STORAGE_KEY);
-      return saved
-        ? JSON.parse(saved)
-        : [
-            {
-              id: "call-1",
-              tableNumber: "T-02",
-              type: "water",
-              message: "Extra chilled water requested",
-              timestamp: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-              resolved: false,
-            },
-            {
-              id: "call-2",
-              tableNumber: "T-05",
-              type: "bill",
-              message: "Bill requested via UPI",
-              timestamp: new Date(Date.now() - 2 * 60 * 1000).toISOString(),
-              resolved: false,
-            },
-          ];
-    } catch {
-      return [];
-    }
-  });
+  // Waiter calls — loaded from the database (owner session required for the list)
+  const [waiterCalls, setWaiterCalls] = useState<WaiterCall[]>([]);
 
-  // Owner settings (bank / UPI routing) — persisted on this device
-  const [ownerSettings, setOwnerSettings] = useState<OwnerSettings>(() => {
-    try {
-      const saved = localStorage.getItem(OWNER_SETTINGS_KEY);
-      if (!saved) return DEFAULT_OWNER_SETTINGS;
-      const parsed = { ...DEFAULT_OWNER_SETTINGS, ...JSON.parse(saved) };
-      // Migrate old installs that had no PIN lock: force the default PIN on.
-      if (!parsed.ownerPin) parsed.ownerPin = DEFAULT_OWNER_SETTINGS.ownerPin;
-      return parsed;
-    } catch {
-      return DEFAULT_OWNER_SETTINGS;
-    }
-  });
+  // Owner settings — public subset for customers, full record for the owner
+  const [ownerSettings, setOwnerSettings] = useState<OwnerSettings>(DEFAULT_OWNER_SETTINGS);
 
+  const refreshOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    try {
+      const data = await api.get<Order[]>("/api/orders/list");
+      setOrders(data);
+    } catch {
+      // Not signed in as owner — the list stays empty on customer devices.
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
+
+  const refreshWaiterCalls = useCallback(async () => {
+    try {
+      const data = await api.get<WaiterCall[]>("/api/waiter-calls/list");
+      setWaiterCalls(data);
+    } catch {
+      // Not signed in as owner.
+    }
+  }, []);
+
+  const refreshSettings = useCallback(async () => {
+    try {
+      const data = await api.get<Partial<OwnerSettings>>("/api/settings");
+      setOwnerSettings((prev) => ({ ...prev, ...data }));
+    } catch {
+      // Keep defaults if the API is unreachable.
+    }
+  }, []);
+
+  // Load public settings on mount; try owner lists too (succeeds only when signed in)
   useEffect(() => {
+    refreshSettings();
+    refreshOrders();
+    refreshWaiterCalls();
+  }, [refreshSettings, refreshOrders, refreshWaiterCalls]);
+
+  // Poll for live updates while the owner console is open (orders list non-empty
+  // or page is /owner). Cheap and reliable for a single-restaurant setup.
+  const pollTimer = useRef<number | null>(null);
+  useEffect(() => {
+    const tick = () => {
+      if (window.location.pathname.startsWith("/owner")) {
+        refreshOrders();
+        refreshWaiterCalls();
+      }
+    };
+    pollTimer.current = window.setInterval(tick, 8000);
+    return () => {
+      if (pollTimer.current) window.clearInterval(pollTimer.current);
+    };
+  }, [refreshOrders, refreshWaiterCalls]);
+
+  const updateOwnerSettings = async (patch: Partial<OwnerSettings>) => {
     try {
-      localStorage.setItem(OWNER_SETTINGS_KEY, JSON.stringify(ownerSettings));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [ownerSettings]);
-
-  const updateOwnerSettings = (patch: Partial<OwnerSettings>) => {
-    // Never allow saving an empty PIN — the console must always stay locked.
-    if (patch.ownerPin !== undefined && !patch.ownerPin.trim()) {
-      toast.error("Owner PIN cannot be empty. Set a PIN to keep the console locked.");
-      return;
-    }
-    setOwnerSettings((prev) => ({ ...prev, ...patch }));
-    toast.success("Owner settings saved", {
-      description: "Customer payments will now route to your updated bank / UPI details.",
-    });
-  };
-
-  const markOrderPaid = (orderId: string, paymentId?: string) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              paymentStatus: "paid" as const,
-              paymentId: paymentId || o.paymentId,
-              paidAt: new Date().toISOString(),
-              paidToUpiId: ownerSettings.upiId,
-            }
-          : o
-      )
-    );
-    if (activeOrder && activeOrder.id === orderId) {
-      setActiveOrder((prev) =>
-        prev ? { ...prev, paymentStatus: "paid" as const, paymentId: paymentId || prev.paymentId, paidAt: new Date().toISOString(), paidToUpiId: ownerSettings.upiId } : null
-      );
+      const saved = await api.put<OwnerSettings>("/api/owner/settings", patch);
+      setOwnerSettings((prev) => ({ ...prev, ...saved }));
+      toast.success("Owner settings saved", {
+        description: "Customer payments will now route to your updated bank / UPI details.",
+      });
+    } catch (e: any) {
+      toast.error(e?.message || "Could not save settings. Are you signed in as owner?");
     }
   };
 
-  const verifyOrderPayment = (orderId: string, verified: boolean) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, paymentVerifiedByOwner: verified } : o))
-    );
-    toast.success(verified ? "Payment verified in your bank ✓" : "Payment marked unverified");
+  const markOrderPaid = async (orderId: string, paymentId?: string) => {
+    try {
+      const updated = await api.post<Order>(`/api/orders/${orderId}/pay`, { paymentId });
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+      if (activeOrder && activeOrder.id === orderId) setActiveOrder(updated);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not confirm payment");
+      throw e;
+    }
   };
 
-  const deleteOrder = (orderId: string) => {
-    setOrders((prev) => prev.filter((o) => o.id !== orderId));
-    toast.info("Order removed from dashboard");
+  const verifyOrderPayment = async (orderId: string, verified: boolean) => {
+    try {
+      const updated = await api.patch<Order>(`/api/orders/${orderId}`, {
+        paymentVerifiedByOwner: verified,
+      });
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+      toast.success(verified ? "Payment verified in your bank ✓" : "Payment marked unverified");
+    } catch (e: any) {
+      toast.error(e?.message || "Could not update verification");
+    }
   };
 
-  const clearWaiterCall = (callId: string) => {
-    setWaiterCalls((prev) => prev.filter((c) => c.id !== callId));
+  const deleteOrder = async (orderId: string) => {
+    try {
+      await api.delete(`/api/orders/${orderId}`);
+      setOrders((prev) => prev.filter((o) => o.id !== orderId));
+      toast.info("Order removed from dashboard");
+    } catch (e: any) {
+      toast.error(e?.message || "Could not delete order");
+    }
   };
 
-  // Save to localStorage
+  const clearWaiterCall = async (callId: string) => {
+    try {
+      await api.delete(`/api/waiter-calls/${callId}`);
+      setWaiterCalls((prev) => prev.filter((c) => c.id !== callId));
+    } catch (e: any) {
+      toast.error(e?.message || "Could not clear request");
+    }
+  };
+
+  // Save cart to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
@@ -231,27 +239,11 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   useEffect(() => {
     try {
-      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [orders]);
-
-  useEffect(() => {
-    try {
       localStorage.setItem(ORDER_TYPE_STORAGE_KEY, orderType);
     } catch (e) {
       console.error(e);
     }
   }, [orderType]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(CALLS_STORAGE_KEY, JSON.stringify(waiterCalls));
-    } catch (e) {
-      console.error(e);
-    }
-  }, [waiterCalls]);
 
   // Cart operations
   const addToCart = (
@@ -345,41 +337,32 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     toast.info("Coupon removed");
   };
 
-  const placeOrder = (customer: {
+  const placeOrder = async (customer: {
     name: string;
     phone: string;
     address?: string;
     notes?: string;
     paymentMethod?: "UPI / QR" | "Cash on Counter" | "Card";
-  }): Order => {
-    const orderNumber = `KF-${Math.floor(1000 + Math.random() * 9000)}`;
-    const newOrder: Order = {
-      id: `ord-${Date.now()}`,
-      orderNumber,
+  }): Promise<Order> => {
+    const created = await api.post<Order>("/api/orders", {
       orderType,
       tableNumber: orderType === "dine-in" ? selectedTable || "T-01" : undefined,
       customerName: customer.name || "Guest Patron",
       customerPhone: customer.phone || "9876500000",
       deliveryAddress: orderType === "delivery" ? customer.address : undefined,
-      items: [...cart],
+      items: cart,
       subtotal,
       tax,
       deliveryFee,
       discount,
       total,
-      status: "received",
-      createdAt: new Date().toISOString(),
       estimatedMinutes: orderType === "delivery" ? 35 : 18,
       notes: customer.notes,
       paymentMethod: customer.paymentMethod || "UPI / QR",
-      // Cash/card-at-counter orders start as pending until the owner confirms receipt.
-      // UPI orders are confirmed on the payment screen (customer taps "I've Paid").
-      paymentStatus: "pending",
-      paidToUpiId: ownerSettings.upiId,
-    };
+    });
 
-    setOrders((prev) => [newOrder, ...prev]);
-    setActiveOrder(newOrder);
+    setActiveOrder(created);
+    setOrders((prev) => [created, ...prev]);
     clearCart();
 
     // Fire joyful confetti for small-town hospitality delight
@@ -394,34 +377,37 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       // Safe fallback
     }
 
-    return newOrder;
+    return created;
   };
 
-  const updateOrderStatus = (orderId: string, status: OrderStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status } : o))
-    );
-    if (activeOrder && activeOrder.id === orderId) {
-      setActiveOrder((prev) => (prev ? { ...prev, status } : null));
+  const updateOrderStatus = async (orderId: string, status: OrderStatus) => {
+    try {
+      const updated = await api.patch<Order>(`/api/orders/${orderId}`, { status });
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+      if (activeOrder && activeOrder.id === orderId) setActiveOrder(updated);
+      toast.success(`Order ${updated.orderNumber} marked as ${status.toUpperCase()}`);
+    } catch (e: any) {
+      toast.error(e?.message || "Could not update order status");
     }
-    toast.success(`Order ${orderId} marked as ${status.toUpperCase()}`);
   };
 
   const getOrderById = (orderId: string) => {
     return orders.find((o) => o.id === orderId || o.orderNumber === orderId);
   };
 
-  const callWaiter = (tableNumber: string, type: WaiterCall["type"], message?: string) => {
-    const newCall: WaiterCall = {
-      id: `call-${Date.now()}`,
-      tableNumber,
-      type,
-      message,
-      timestamp: new Date().toISOString(),
-      resolved: false,
-    };
-    setWaiterCalls((prev) => [newCall, ...prev]);
+  const fetchOrderById = async (orderId: string): Promise<Order | null> => {
+    const cached = getOrderById(orderId) || (activeOrder?.id === orderId ? activeOrder : undefined);
+    if (cached) return cached;
+    try {
+      const fetched = await api.get<Order>(`/api/orders/${orderId}`);
+      setActiveOrder(fetched);
+      return fetched;
+    } catch {
+      return null;
+    }
+  };
 
+  const callWaiter = async (tableNumber: string, type: WaiterCall["type"], message?: string) => {
     const typeNames: Record<WaiterCall["type"], string> = {
       water: "Drinking water",
       bill: "Bill / Payment",
@@ -430,16 +416,29 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       custom: "Special request",
     };
 
-    toast.success(`Assistance requested for Table ${tableNumber}!`, {
-      description: `Staff notified for: ${typeNames[type] || "service"}. Someone will be right over.`,
-    });
+    try {
+      const created = await api.post<WaiterCall>("/api/waiter-calls", {
+        tableNumber,
+        type,
+        message,
+      });
+      setWaiterCalls((prev) => [created, ...prev]);
+      toast.success(`Assistance requested for Table ${tableNumber}!`, {
+        description: `Staff notified for: ${typeNames[type] || "service"}. Someone will be right over.`,
+      });
+    } catch (e: any) {
+      toast.error(e?.message || "Could not send request. Please ask staff nearby.");
+    }
   };
 
-  const resolveWaiterCall = (callId: string) => {
-    setWaiterCalls((prev) =>
-      prev.map((c) => (c.id === callId ? { ...c, resolved: true } : c))
-    );
-    toast.success("Service request resolved");
+  const resolveWaiterCall = async (callId: string) => {
+    try {
+      const updated = await api.patch<WaiterCall>(`/api/waiter-calls/${callId}`, { resolved: true });
+      setWaiterCalls((prev) => prev.map((c) => (c.id === callId ? updated : c)));
+      toast.success("Service request resolved");
+    } catch (e: any) {
+      toast.error(e?.message || "Could not resolve request");
+    }
   };
 
   return (
@@ -465,12 +464,16 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         selectedTable,
         setSelectedTable,
         orders,
+        ordersLoading,
+        refreshOrders,
         placeOrder,
         updateOrderStatus,
         getOrderById,
+        fetchOrderById,
         activeOrder,
         setActiveOrder,
         waiterCalls,
+        refreshWaiterCalls,
         callWaiter,
         resolveWaiterCall,
         ownerSettings,

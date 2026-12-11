@@ -75,6 +75,7 @@ export const PaymentPage: React.FC = () => {
     orders,
     getOrderById,
     activeOrder,
+    fetchOrderById,
     ownerSettings,
     markOrderPaid,
   } = useRestaurant();
@@ -94,10 +95,23 @@ export const PaymentPage: React.FC = () => {
     name: "",
   });
 
-  // Find the order
+  // Find the order (from cache, or fetch from the database)
+  const [fetchedOrder, setFetchedOrder] = useState<any>(null);
+  useEffect(() => {
+    if (!orderId) return;
+    let cancelled = false;
+    fetchOrderById(orderId).then((o) => {
+      if (!cancelled) setFetchedOrder(o);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [orderId, fetchOrderById]);
+
   const order =
     getOrderById(orderId || "") ||
     activeOrder ||
+    fetchedOrder ||
     orders.find((o) => o.id === orderId || o.orderNumber === orderId);
 
   if (!order) {
@@ -116,8 +130,13 @@ export const PaymentPage: React.FC = () => {
 
   const upiLink = buildUpiLink(ownerSettings, order.total, `Kesari Foods ${order.orderNumber}`);
 
-  const finishPaid = (refId?: string) => {
-    markOrderPaid(order.id, refId || undefined);
+  const finishPaid = async (refId?: string) => {
+    try {
+      await markOrderPaid(order.id, refId || undefined);
+    } catch {
+      toast.error("Could not confirm payment on the server. Please try again.");
+      return;
+    }
     setPaymentStatus("success");
     toast.success("Payment confirmed!", {
       description: `₹${order.total.toFixed(2)} sent to ${ownerSettings.businessName} (${ownerSettings.upiId}).`,
@@ -137,22 +156,20 @@ export const PaymentPage: React.FC = () => {
     }
     setIsProcessing(true);
     setPaymentStatus("idle");
-    setTimeout(() => {
+    setTimeout(async () => {
+      await finishPaid();
       setIsProcessing(false);
-      finishPaid();
     }, 1800);
   };
 
-  const handleConfirmUpiPaid = () => {
+  const handleConfirmUpiPaid = async () => {
     if (upiRefId.trim().length < 6) {
       toast.error("Please enter the UPI reference / transaction ID from your UPI app");
       return;
     }
     setIsProcessing(true);
-    setTimeout(() => {
-      setIsProcessing(false);
-      finishPaid(upiRefId.trim());
-    }, 900);
+    await finishPaid(upiRefId.trim());
+    setIsProcessing(false);
   };
 
   const formatCardNumber = (value: string) => {
@@ -525,7 +542,7 @@ export const PaymentPage: React.FC = () => {
                   Order Summary
                 </CardTitle>
                 <CardDescription className="text-sm text-stone-600">
-                  {cart.length} item{cart.length !== 1 ? "s" : ""}
+                  {order.items.length} item{order.items.length !== 1 ? "s" : ""}
                 </CardDescription>
               </CardHeader>
               <CardContent className="p-6 space-y-4">

@@ -1,0 +1,94 @@
+/* Scoped styles for the owner sign-in page only — does not touch global styles. */
+.kesari-auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem 1rem;
+  background: #fffdf9;
+  background-image: radial-gradient(circle at 20% 10%, rgba(224, 90, 16, 0.08), transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(217, 119, 6, 0.08), transparent 45%);
+}
+
+.kesari-auth-card {
+  width: 100%;
+  max-width: 26rem;
+  background: #ffffff;
+  border: 1px solid #fde8d7;
+  border-radius: 1.5rem;
+  box-shadow: 0 20px 45px rgba(124, 45, 18, 0.10);
+  padding: 2rem 1.75rem;
+}
+
+.kesari-auth-brand {
+  text-align: center;
+  margin-bottom: 1.25rem;
+}
+
+.kesari-auth-brand .kesari-auth-logo {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin: 0 auto 0.75rem;
+  border-radius: 1rem;
+  background: #e05a10;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.kesari-auth-brand h1 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: #431407;
+  margin: 0;
+}
+
+.kesari-auth-brand p {
+  font-size: 0.85rem;
+  color: #78716c;
+  margin-top: 0.35rem;
+}
+
+.kesari-auth-card input {
+  border-radius: 0.75rem !important;
+  border-color: #e7e5e4 !important;
+  padding: 0.65rem 0.85rem !important;
+  font-size: 0.95rem !important;
+}
+
+.kesari-auth-card input:focus {
+  border-color: #e05a10 !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px rgba(224, 90, 16, 0.15) !important;
+}
+
+.kesari-auth-card button[type="submit"],
+.kesari-auth-card button[data-variant="default"] {
+  background: #e05a10 !important;
+  color: #fff !important;
+  border-radius: 0.75rem !important;
+  font-weight: 700 !important;
+}
+
+.kesari-auth-card button[type="submit"]:hover,
+.kesari-auth-card button[data-variant="default"]:hover {
+  background: #c2410c !important;
+}
+
+.kesari-auth-back {
+  display: block;
+  text-align: center;
+  margin-top: 1rem;
+  font-size: 0.85rem;
+  color: #78716c;
+  text-decoration: none;
+}
+
+.kesari-auth-back:hover {
+  color: #e05a10;
+}

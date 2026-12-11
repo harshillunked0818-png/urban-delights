@@ -1,0 +1,65 @@
+function toIso(value: any): string | undefined {
+  if (!value) return undefined;
+  if (value instanceof Date) return value.toISOString();
+  return String(value);
+}
+
+export function rowToOrder(row: any) {
+  return {
+    id: row.id,
+    orderNumber: row.order_number,
+    orderType: row.order_type,
+    tableNumber: row.table_number ?? undefined,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    deliveryAddress: row.delivery_address ?? undefined,
+    items: row.items ?? [],
+    subtotal: Number(row.subtotal),
+    tax: Number(row.tax),
+    deliveryFee: Number(row.delivery_fee),
+    discount: Number(row.discount),
+    total: Number(row.total),
+    status: row.status,
+    createdAt: toIso(row.created_at),
+    estimatedMinutes: row.estimated_minutes,
+    notes: row.notes ?? undefined,
+    paymentMethod: row.payment_method,
+    paymentStatus: row.payment_status,
+    paymentId: row.payment_id ?? undefined,
+    paidAt: toIso(row.paid_at),
+    paidToUpiId: row.paid_to_upi_id ?? undefined,
+    paymentVerifiedByOwner: row.payment_verified_by_owner,
+  };
+}
+
+export function rowToWaiterCall(row: any) {
+  return {
+    id: row.id,
+    tableNumber: row.table_number,
+    type: row.type,
+    message: row.message ?? undefined,
+    timestamp: toIso(row.created_at),
+    resolved: row.resolved,
+  };
+}
+
+export function rowToSettings(row: any, full: boolean) {
+  const base = {
+    businessName: row.business_name,
+    upiId: row.upi_id,
+    bankName: row.bank_name,
+    accountHolderName: row.account_holder_name,
+    scannerImageUrl: row.scanner_image_url || "",
+    acceptUpi: row.accept_upi,
+    acceptCash: row.accept_cash,
+    acceptCardAtCounter: row.accept_card_at_counter,
+    ownerPhone: row.owner_phone,
+    settlementNote: row.settlement_note,
+  };
+  if (!full) return base;
+  return {
+    ...base,
+    accountNumber: row.account_number,
+    ifsc: row.ifsc,
+  };
+}

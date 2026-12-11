@@ -483,6 +483,11 @@ export const Index: React.FC = () => {
                     Contact
                   </button>
                 </li>
+                <li>
+                  <Link to="/owner" className="hover:text-kesari-600 transition-colors">
+                    Owner Console
+                  </Link>
+                </li>
               </ul>
             </div>
 

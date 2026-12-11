@@ -27,6 +27,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Separator } from "@/components/ui/separator";
+import type { OrderType } from "@/data/restaurantData";
 
 interface CartDrawerProps {
   open: boolean;
@@ -191,11 +192,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   Order Mode
                 </label>
                 <div className="grid grid-cols-3 gap-2">
-                  {[
+                  {([
                     { id: "dine-in", label: "Dine-In", icon: <Utensils className="w-4 h-4" /> },
                     { id: "takeaway", label: "Takeaway", icon: <ShoppingBag className="w-4 h-4" /> },
                     { id: "delivery", label: "Delivery", icon: <Bike className="w-4 h-4" /> },
-                  ].map((mode) => {
+                  ] as { id: OrderType; label: string; icon: React.ReactNode }[]).map((mode) => {
                     const active = orderType === mode.id;
                     return (
                       <button

@@ -78,7 +78,6 @@ export interface OwnerSettings {
   acceptUpi: boolean;
   acceptCash: boolean;
   acceptCardAtCounter: boolean;
-  ownerPin: string; // PIN lock for /owner — never leave blank in production
   ownerPhone: string;
   settlementNote: string;
 }
@@ -94,7 +93,6 @@ export const DEFAULT_OWNER_SETTINGS: OwnerSettings = {
   acceptUpi: true,
   acceptCash: true,
   acceptCardAtCounter: true,
-  ownerPin: "1234", // default — owner must change this in Owner Console settings
   ownerPhone: "+91 98234 56789",
   settlementNote: "All UPI payments go directly to the owner's bank account.",
 };
