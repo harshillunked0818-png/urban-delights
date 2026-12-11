@@ -17,17 +17,15 @@ export async function hasAllowlistedOwners(): Promise<boolean> {
 }
 
 /**
- * A session is a trusted owner only when its email is BOTH on the owner
- * allowlist AND verified. Matching the allowlist by email alone would let
- * anyone who signs up claiming an owner's address (before the real owner
- * registers) pass the owner gate with an unverified session.
+ * Owner access is open to any signed-in account with a verified email.
+ * (Previously restricted to an allowlist of owner emails; the cap was
+ * removed at the owner's request.)
  */
 export async function isVerifiedAllowlistedOwner(user: {
   email: string;
   emailVerified: boolean;
 }): Promise<boolean> {
-  if (user.emailVerified !== true) return false;
-  return isAllowlistedEmail(user.email);
+  return user.emailVerified === true;
 }
 
 export type Session = {
@@ -107,9 +105,9 @@ export async function getSessionFromCookie(
 }
 
 /**
- * Throws 401 unless the request carries a valid Neon Auth session whose
- * email is on the owner allowlist AND verified. A random Gmail sign-up —
- * or an unverified session claiming an owner's address — can never pass.
+ * Throws 401 unless the request carries a valid Neon Auth session, and 403
+ * unless that session's email is verified. Any verified signed-in account
+ * may use the Owner Console (the previous owner allowlist cap was removed).
  */
 export async function requireOwner(event: any) {
   const url = getRequestURL(event);
@@ -122,13 +120,6 @@ export async function requireOwner(event: any) {
     throw createError({
       statusCode: 403,
       statusMessage: "Please verify your email before accessing owner settings.",
-    });
-  }
-  const allowed = await isAllowlistedEmail(session.user.email);
-  if (!allowed) {
-    throw createError({
-      statusCode: 403,
-      statusMessage: "This account is not an authorized owner.",
     });
   }
   return session.user;

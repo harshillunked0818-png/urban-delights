@@ -26,11 +26,11 @@ test.describe("security hardening", () => {
     expect(body.settlementNote).toBeUndefined();
   });
 
-  test("auth-status does not disclose owner existence", async ({ request }) => {
+  test("auth-status reports open registration without owner details", async ({ request }) => {
     const res = await request.get("/api/auth-status");
     expect(res.ok()).toBeTruthy();
     const body = await res.json();
-    expect(body.registrationOpen).toBe(false);
+    expect(body.registrationOpen).toBe(true);
     expect(body.isOwner).toBe(false);
     expect(body.hasAllowlistedOwners).toBeUndefined();
     expect(body.ownerCount).toBeUndefined();

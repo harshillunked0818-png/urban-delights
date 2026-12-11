@@ -4,20 +4,16 @@ import {
   getRequestHeader,
   getRequestURL,
 } from "nitro/h3";
-import {
-  getSessionFromCookie,
-  isVerifiedAllowlistedOwner,
-} from "../utils/session";
+import { getSessionFromCookie } from "../utils/session";
 
 /**
  * Owner-only API surface. Everything else under /api/ is the public customer
  * flow (order creation, waiter calls, payment claims, public settings).
  *
  * This middleware is the fail-closed gate for the owner surface:
- *  - a valid session is required,
- *  - the session email must be BOTH on the owner allowlist AND verified
- *    (the same rule `requireOwner` enforces per-handler — defense in depth,
- *    so a future handler that forgets `requireOwner` is still protected),
+ *  - a valid session with a verified email is required (the same rule
+ *    `requireOwner` enforces per-handler — defense in depth, so a future
+ *    handler that forgets `requireOwner` is still protected),
  *  - mutating requests must be same-origin (CSRF defense for the
  *    cookie-authenticated owner mutations).
  *
@@ -93,11 +89,10 @@ export default defineHandler(async (event) => {
   if (!session?.user) {
     throw createError({ statusCode: 401, statusMessage: "Unauthorized" });
   }
-  const isOwner = await isVerifiedAllowlistedOwner(session.user);
-  if (!isOwner) {
+  if (session.user.emailVerified !== true) {
     throw createError({
       statusCode: 403,
-      statusMessage: "This account is not an authorized owner.",
+      statusMessage: "Please verify your email before accessing owner settings.",
     });
   }
   (event.context as any).ownerUser = session.user;
