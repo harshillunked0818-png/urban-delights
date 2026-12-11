@@ -5,14 +5,23 @@ import { rowToOrder } from "../../../utils/mappers";
 import { requireOwner } from "../../../utils/session";
 
 const VALID_STATUSES = ["received", "preparing", "ready", "served", "completed", "cancelled"];
+const VALID_PAYMENT_STATUSES = ["pending", "claimed", "paid"];
 
 export default defineHandler(async (event) => {
+  // Owner-only: this is the ONLY path that may set payment_status='paid'
+  // (after the owner confirms money arrived in their bank / at the counter).
   await requireOwner(event);
   const id = getRouterParam(event, "id");
   const body = await readBody<any>(event);
 
   if (body?.status !== undefined && !VALID_STATUSES.includes(body.status)) {
     throw createError({ statusCode: 400, statusMessage: "Invalid order status" });
+  }
+  if (
+    body?.paymentStatus !== undefined &&
+    !VALID_PAYMENT_STATUSES.includes(body.paymentStatus)
+  ) {
+    throw createError({ statusCode: 400, statusMessage: "Invalid payment status" });
   }
 
   const rows = await sql`

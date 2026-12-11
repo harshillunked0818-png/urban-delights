@@ -2,49 +2,113 @@ import { defineHandler } from "nitro";
 import { createError, readBody } from "nitro/h3";
 import { sql } from "../../utils/db";
 import { rowToOrder } from "../../utils/mappers";
+import { priceOrder, PricingError } from "../../utils/pricing";
+import { enforceOrderCreateRateLimit } from "../../utils/rateLimit";
+import {
+  badRequest,
+  optionalString,
+  requireString,
+} from "../../utils/validate";
+
+const VALID_ORDER_TYPES = ["dine-in", "takeaway", "delivery"];
+const VALID_PAYMENT_METHODS = ["UPI / QR", "Cash on Counter", "Card"];
 
 export default defineHandler(async (event) => {
+  enforceOrderCreateRateLimit(event);
+
   const body = await readBody<any>(event);
-  if (!body?.items?.length) {
-    throw createError({ statusCode: 400, statusMessage: "Order must have items" });
+  if (!body || typeof body !== "object") {
+    badRequest("Invalid order payload");
   }
-  if (!body?.customerName?.trim() || !body?.customerPhone?.trim()) {
-    throw createError({ statusCode: 400, statusMessage: "Customer name and phone are required" });
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    badRequest("Order must have items");
+  }
+  if (body.items.length > 50) {
+    badRequest("Order has too many distinct items");
+  }
+
+  // Bounded, typed customer fields — oversized/abusive payloads are rejected
+  // before they reach the database.
+  const customerName = requireString(body.customerName, "Customer name", 100);
+  const customerPhone = requireString(body.customerPhone, "Customer phone", 30);
+  const deliveryAddress = optionalString(body.deliveryAddress, "Delivery address", 500);
+  const notes = optionalString(body.notes, "Notes", 500);
+  const tableNumber = optionalString(body.tableNumber, "Table number", 20);
+
+  const orderType = VALID_ORDER_TYPES.includes(body.orderType)
+    ? body.orderType
+    : "dine-in";
+
+  // SECURITY: never trust client-supplied prices or totals. Recompute the
+  // entire bill server-side from the menu price list (see utils/pricing.ts):
+  // item names/prices/images, option surcharges, promo discount, tax and
+  // delivery fee all come from the server. body.subtotal / tax /
+  // deliveryFee / discount / total and per-item prices are ignored.
+  let priced;
+  try {
+    priced = priceOrder({
+      items: body.items,
+      orderType,
+      promoCode: body.promoCode,
+    });
+  } catch (e) {
+    if (e instanceof PricingError) {
+      throw createError({ statusCode: e.statusCode, statusMessage: e.message });
+    }
+    throw e;
   }
 
   const settingsRows = await sql`SELECT upi_id FROM owner_settings WHERE id = 1`;
   const ownerUpiId = settingsRows[0]?.upi_id ?? "";
 
-  const id = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  const orderNumber = `UD-${Math.floor(1000 + Math.random() * 9000)}`;
+  // Cryptographic IDs — never Math.random() for anything an attacker could
+  // predict. The order number stays a short human reference (UD-XXXX) but is
+  // never accepted as a public lookup key (see orders/[id].get.ts).
+  const id = `ord-${crypto.randomUUID()}`;
+  const orderNumber = `UD-${Math.floor(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000)}`;
+  // Unguessable capability token: only the creator receives it, and it is
+  // the sole credential for viewing the full order record publicly.
+  const accessToken = crypto.randomUUID();
+
+  const estimatedMinutes =
+    Number.isInteger(Number(body.estimatedMinutes)) &&
+    Number(body.estimatedMinutes) >= 1 &&
+    Number(body.estimatedMinutes) <= 240
+      ? Number(body.estimatedMinutes)
+      : orderType === "delivery"
+        ? 35
+        : 18;
 
   const rows = await sql`
     INSERT INTO orders (
-      id, order_number, order_type, table_number, customer_name, customer_phone,
+      id, order_number, access_token, order_type, table_number, customer_name, customer_phone,
       delivery_address, items, subtotal, tax, delivery_fee, discount, total,
       status, estimated_minutes, notes, payment_method, payment_status, paid_to_upi_id
     ) VALUES (
       ${id},
       ${orderNumber},
-      ${body.orderType ?? "dine-in"},
-      ${body.tableNumber ?? null},
-      ${body.customerName},
-      ${body.customerPhone},
-      ${body.deliveryAddress ?? null},
-      ${JSON.stringify(body.items)}::jsonb,
-      ${Number(body.subtotal) || 0},
-      ${Number(body.tax) || 0},
-      ${Number(body.deliveryFee) || 0},
-      ${Number(body.discount) || 0},
-      ${Number(body.total) || 0},
+      ${accessToken},
+      ${orderType},
+      ${tableNumber},
+      ${customerName},
+      ${customerPhone},
+      ${deliveryAddress},
+      ${JSON.stringify(priced.items)}::jsonb,
+      ${priced.subtotal},
+      ${priced.tax},
+      ${priced.deliveryFee},
+      ${priced.discount},
+      ${priced.total},
       'received',
-      ${Number(body.estimatedMinutes) || 18},
-      ${body.notes ?? null},
-      ${body.paymentMethod ?? "UPI / QR"},
+      ${estimatedMinutes},
+      ${notes},
+      ${VALID_PAYMENT_METHODS.includes(body.paymentMethod) ? body.paymentMethod : "UPI / QR"},
       'pending',
       ${ownerUpiId}
     )
     RETURNING *`;
 
-  return rowToOrder(rows[0]);
+  // The creator gets the full record plus their capability token, so the
+  // client can store it and re-fetch the full order later.
+  return { ...rowToOrder(rows[0]), accessToken };
 });

@@ -3,9 +3,6 @@ import { sql } from "./db";
 
 const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL;
 
-/** Hard cap on owner accounts that may ever register. */
-export const MAX_OWNER_ACCOUNTS = 2;
-
 export async function isAllowlistedEmail(email: string): Promise<boolean> {
   const normalized = email.trim().toLowerCase();
   if (!normalized) return false;
@@ -13,19 +10,24 @@ export async function isAllowlistedEmail(email: string): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function countOwnerAccounts(): Promise<number> {
-  const rows = await sql`SELECT count(*)::int AS count FROM neon_auth."user"`;
-  return Number(rows[0]?.count ?? 0);
+/** True once at least one owner email has been allowlisted. */
+export async function hasAllowlistedOwners(): Promise<boolean> {
+  const rows = await sql`SELECT 1 FROM owner_allowlist LIMIT 1`;
+  return rows.length > 0;
 }
 
 /**
- * Registration is allowed only while fewer than MAX_OWNER_ACCOUNTS exist,
- * or for an email already on the owner allowlist.
+ * A session is a trusted owner only when its email is BOTH on the owner
+ * allowlist AND verified. Matching the allowlist by email alone would let
+ * anyone who signs up claiming an owner's address (before the real owner
+ * registers) pass the owner gate with an unverified session.
  */
-export async function canRegisterOwner(email: string): Promise<boolean> {
-  if (await isAllowlistedEmail(email)) return true;
-  const count = await countOwnerAccounts();
-  return count < MAX_OWNER_ACCOUNTS;
+export async function isVerifiedAllowlistedOwner(user: {
+  email: string;
+  emailVerified: boolean;
+}): Promise<boolean> {
+  if (user.emailVerified !== true) return false;
+  return isAllowlistedEmail(user.email);
 }
 
 export type Session = {
@@ -106,7 +108,8 @@ export async function getSessionFromCookie(
 
 /**
  * Throws 401 unless the request carries a valid Neon Auth session whose
- * email is on the owner allowlist. A random Gmail sign-up can never pass.
+ * email is on the owner allowlist AND verified. A random Gmail sign-up —
+ * or an unverified session claiming an owner's address — can never pass.
  */
 export async function requireOwner(event: any) {
   const url = getRequestURL(event);
@@ -114,6 +117,12 @@ export async function requireOwner(event: any) {
   const session = await getSessionFromCookie(cookie, url.protocol === "http:");
   if (!session?.user) {
     throw createError({ statusCode: 401, statusMessage: "Unauthorized" });
+  }
+  if (session.user.emailVerified !== true) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: "Please verify your email before accessing owner settings.",
+    });
   }
   const allowed = await isAllowlistedEmail(session.user.email);
   if (!allowed) {

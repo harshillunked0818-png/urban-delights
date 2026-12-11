@@ -46,7 +46,9 @@ const TableDiningPage: React.FC = () => {
     toast.success(`Welcome to Urban Delights!`, {
       description: `You are connected to Table ${formattedTableNumber} (${tableData.section}).`,
     });
-  }, [formattedTableNumber, setSelectedTable, setOrderType, tableData.section]);
+    // Only re-run when the table changes — setters are stable, section is derived.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formattedTableNumber]);
 
   const featuredSpecials = MENU_ITEMS.filter((item) => item.isChefSpecial || item.isBestSeller).slice(0, 4);
 

@@ -1,9 +1,10 @@
 import { defineHandler } from "nitro";
 import { getRequestHeaders, getRequestURL, readRawBody } from "nitro/h3";
 import {
-  canRegisterOwner,
+  isAllowlistedEmail,
   normalizeAuthCookieHeader,
 } from "../../../utils/session";
+import { enforceAuthRateLimit } from "../../../utils/rateLimit";
 
 const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL;
 
@@ -20,6 +21,19 @@ const FORWARDED_REQUEST_HEADERS = new Set([
 ]);
 
 export default defineHandler(async (event) => {
+  // Throttle sign-in / sign-up attempts through the proxy (credential
+  // stuffing, registration probing). GETs (session checks) are exempt.
+  if (event.method === "POST") {
+    try {
+      enforceAuthRateLimit(event);
+    } catch {
+      return new Response(
+        JSON.stringify({ message: "Too many requests. Please try again shortly." }),
+        { status: 429, headers: { "content-type": "application/json" } },
+      );
+    }
+  }
+
   const url = getRequestURL(event);
   const isHttp = url.protocol === "http:";
   const upstreamPath = url.pathname.startsWith("/api/auth")
@@ -54,10 +68,18 @@ export default defineHandler(async (event) => {
       ? undefined
       : ((await readRawBody(event, false)) as BodyInit | undefined);
 
-  // Owner-only sign-up cap: at most 2 owner accounts may register, and only
-  // allowlisted emails may register once the cap is reached. Block before
-  // forwarding so no random Gmail/password account can ever be created.
-  if (method === "POST" && upstreamPath === "/sign-up/email") {
+  // Owner-only registration: public sign-up is closed. Only emails on the
+  // owner allowlist may create an account, on ANY sign-up path — gating just
+  // /sign-up/email would let social sign-in (which auto-creates accounts)
+  // bypass the restriction entirely. There is no shared account counter to
+  // race: the allowlist check is per-email, so concurrent sign-ups cannot
+  // slip past a cap. Block before forwarding so no unauthorized account is
+  // ever created upstream.
+  const isSignUpPath =
+    upstreamPath === "/sign-up" || upstreamPath.startsWith("/sign-up/");
+  const isSocialSignInPath =
+    upstreamPath === "/sign-in/social" || upstreamPath.startsWith("/sign-in/social/");
+  if (method === "POST" && (isSignUpPath || isSocialSignInPath)) {
     let email = "";
     try {
       const parsed = JSON.parse(body?.toString() ?? "{}");
@@ -65,13 +87,18 @@ export default defineHandler(async (event) => {
     } catch {
       email = "";
     }
-    const allowed = email ? await canRegisterOwner(email) : false;
+    // Social sign-in carries no email in the request body (the provider
+    // supplies it after the redirect), so it cannot be allowlist-checked
+    // here — and it would auto-create an account. Block it outright; owners
+    // sign in with email + password.
+    const allowed =
+      isSignUpPath && email ? await isAllowlistedEmail(email) : false;
     if (!allowed) {
       return new Response(
         JSON.stringify({
           code: "OWNER_REGISTRATION_CLOSED",
           message:
-            "Owner registration is closed. Only the two authorized owner accounts can sign in.",
+            "Owner registration is closed. Only authorized owner accounts can sign in.",
         }),
         { status: 403, headers: { "content-type": "application/json" } },
       );

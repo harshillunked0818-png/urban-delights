@@ -26,9 +26,34 @@ export function rowToOrder(row: any) {
     paymentMethod: row.payment_method,
     paymentStatus: row.payment_status,
     paymentId: row.payment_id ?? undefined,
+    claimedAt: toIso(row.claimed_at),
     paidAt: toIso(row.paid_at),
     paidToUpiId: row.paid_to_upi_id ?? undefined,
     paymentVerifiedByOwner: row.payment_verified_by_owner,
+  };
+}
+
+/**
+ * Stripped view safe to return to unauthenticated callers: order status,
+ * items and totals only — never customer PII or payment references.
+ */
+export function rowToPublicOrder(row: any) {
+  return {
+    id: row.id,
+    orderNumber: row.order_number,
+    orderType: row.order_type,
+    tableNumber: row.table_number ?? undefined,
+    items: row.items ?? [],
+    subtotal: Number(row.subtotal),
+    tax: Number(row.tax),
+    deliveryFee: Number(row.delivery_fee),
+    discount: Number(row.discount),
+    total: Number(row.total),
+    status: row.status,
+    createdAt: toIso(row.created_at),
+    estimatedMinutes: row.estimated_minutes,
+    paymentMethod: row.payment_method,
+    paymentStatus: row.payment_status,
   };
 }
 
@@ -44,22 +69,26 @@ export function rowToWaiterCall(row: any) {
 }
 
 export function rowToSettings(row: any, full: boolean) {
+  // Public view (full=false): only what customers need to pay — business
+  // name, UPI ID, bank name, scanner and accepted methods. The owner's
+  // personal phone, account-holder name and settlement note are never
+  // exposed to anonymous visitors.
   const base = {
     businessName: row.business_name,
     upiId: row.upi_id,
     bankName: row.bank_name,
-    accountHolderName: row.account_holder_name,
     scannerImageUrl: row.scanner_image_url || "",
     acceptUpi: row.accept_upi,
     acceptCash: row.accept_cash,
     acceptCardAtCounter: row.accept_card_at_counter,
-    ownerPhone: row.owner_phone,
-    settlementNote: row.settlement_note,
   };
   if (!full) return base;
   return {
     ...base,
+    accountHolderName: row.account_holder_name,
     accountNumber: row.account_number,
     ifsc: row.ifsc,
+    ownerPhone: row.owner_phone,
+    settlementNote: row.settlement_note,
   };
 }

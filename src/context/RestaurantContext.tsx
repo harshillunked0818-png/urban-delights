@@ -56,6 +56,9 @@ interface RestaurantContextType {
   // Owner infra: bank / UPI routing + payment verification (server-side)
   ownerSettings: OwnerSettings;
   updateOwnerSettings: (patch: Partial<OwnerSettings>) => Promise<void>;
+  /** Customer-facing: records a payment claim (never sets `paid`). */
+  claimOrderPayment: (orderId: string, paymentId: string) => Promise<Order>;
+  /** Owner-only: confirms money received — the only path to `paid`. */
   markOrderPaid: (orderId: string, paymentId?: string) => Promise<void>;
   verifyOrderPayment: (orderId: string, verified: boolean) => Promise<void>;
   deleteOrder: (orderId: string) => Promise<void>;
@@ -67,6 +70,27 @@ const RestaurantContext = createContext<RestaurantContextType | undefined>(undef
 const CART_STORAGE_KEY = "kesari_cart_v1";
 const TABLE_STORAGE_KEY = "kesari_table_v1";
 const ORDER_TYPE_STORAGE_KEY = "kesari_order_type_v1";
+const ORDER_TOKENS_STORAGE_KEY = "kesari_order_tokens_v1";
+
+/** Capability tokens for orders this device created, keyed by order id. */
+function loadOrderTokens(): Record<string, string> {
+  try {
+    const saved = localStorage.getItem(ORDER_TOKENS_STORAGE_KEY);
+    return saved ? JSON.parse(saved) : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveOrderToken(orderId: string, token: string) {
+  try {
+    const tokens = loadOrderTokens();
+    tokens[orderId] = token;
+    localStorage.setItem(ORDER_TOKENS_STORAGE_KEY, JSON.stringify(tokens));
+  } catch {
+    // Storage unavailable — the in-memory activeOrder still carries the token.
+  }
+}
 
 export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   // Cart state (device-local — fine, it's just the customer's basket)
@@ -97,14 +121,14 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   });
 
-  const setSelectedTable = (table: string | null) => {
+  const setSelectedTable = useCallback((table: string | null) => {
     setSelectedTableState(table);
     if (table) {
       localStorage.setItem(TABLE_STORAGE_KEY, table);
     } else {
       localStorage.removeItem(TABLE_STORAGE_KEY);
     }
-  };
+  }, []);
 
   // Promo code
   const [promoCode, setPromoCode] = useState<string>("");
@@ -144,6 +168,16 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const refreshSettings = useCallback(async () => {
     try {
+      // Owner session? Load the full record (incl. phone/account holder).
+      // Falls back to the public subset for customers — the public endpoint
+      // no longer returns owner PII.
+      try {
+        const full = await api.get<Partial<OwnerSettings>>("/api/owner/settings");
+        setOwnerSettings((prev) => ({ ...prev, ...full }));
+        return;
+      } catch {
+        // Not signed in as owner — use the public subset below.
+      }
       const data = await api.get<Partial<OwnerSettings>>("/api/settings");
       setOwnerSettings((prev) => ({ ...prev, ...data }));
     } catch {
@@ -186,9 +220,25 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   };
 
+  // Customer claim: POST /pay only records `claimed` + the reference ID.
+  // It can never set `paid` — the owner confirms in their bank first.
+  // Requires the order's capability token (held by its creator).
+  const claimOrderPayment = async (orderId: string, paymentId: string): Promise<Order> => {
+    const token = activeOrder?.accessToken || loadOrderTokens()[orderId];
+    const updated = await api.post<Order>(`/api/orders/${orderId}/pay`, { paymentId, token });
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+    if (activeOrder && activeOrder.id === orderId) setActiveOrder(updated);
+    return updated;
+  };
+
+  // Owner-only: PATCH requires an owner session server-side, so this is the
+  // sole way an order becomes `paid` (cash/card collected at the counter).
   const markOrderPaid = async (orderId: string, paymentId?: string) => {
     try {
-      const updated = await api.post<Order>(`/api/orders/${orderId}/pay`, { paymentId });
+      const updated = await api.patch<Order>(`/api/orders/${orderId}`, {
+        paymentStatus: "paid",
+        ...(paymentId ? { paymentId } : {}),
+      });
       setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
       if (activeOrder && activeOrder.id === orderId) setActiveOrder(updated);
     } catch (e: any) {
@@ -252,6 +302,21 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     selectedOptions: string[] = [],
     specialInstructions?: string
   ) => {
+    // Display price includes option surcharges (e.g. Family Tub +₹160) so the
+    // cart preview matches what the server charges. The server recomputes
+    // this from its own menu anyway — this value is never trusted.
+    let extraPrice = 0;
+    if (item.options) {
+      for (const opt of item.options) {
+        const chosen = selectedOptions.find((label) =>
+          opt.choices.some((c) => c.label === label)
+        );
+        const match = opt.choices.find((c) => c.label === chosen);
+        if (match) extraPrice += match.extraPrice;
+      }
+    }
+    const unitPrice = item.price + extraPrice;
+
     setCart((prev) => {
       const existingIndex = prev.findIndex(
         (i) =>
@@ -272,7 +337,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           {
             menuItemId: item.id,
             name: item.name,
-            price: item.price,
+            price: unitPrice,
             quantity,
             image: item.image,
             selectedOptions,
@@ -344,23 +409,29 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     notes?: string;
     paymentMethod?: "UPI / QR" | "Cash on Counter" | "Card";
   }): Promise<Order> => {
+    // SECURITY: send only item ids/quantities/options and the promo CODE.
+    // The server recomputes every price and total from its own menu price
+    // list (server/utils/pricing.ts) — client-computed subtotal/tax/total
+    // are never sent, and would be ignored if they were.
     const created = await api.post<Order>("/api/orders", {
       orderType,
       tableNumber: orderType === "dine-in" ? selectedTable || "T-01" : undefined,
       customerName: customer.name || "Guest Patron",
       customerPhone: customer.phone || "9876500000",
       deliveryAddress: orderType === "delivery" ? customer.address : undefined,
-      items: cart,
-      subtotal,
-      tax,
-      deliveryFee,
-      discount,
-      total,
+      items: cart.map((i) => ({
+        menuItemId: i.menuItemId,
+        quantity: i.quantity,
+        selectedOptions: i.selectedOptions,
+        specialInstructions: i.specialInstructions,
+      })),
+      promoCode: promoCode || undefined,
       estimatedMinutes: orderType === "delivery" ? 35 : 18,
       notes: customer.notes,
       paymentMethod: customer.paymentMethod || "UPI / QR",
     });
 
+    if (created.accessToken) saveOrderToken(created.id, created.accessToken);
     setActiveOrder(created);
     setOrders((prev) => [created, ...prev]);
     clearCart();
@@ -399,7 +470,12 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     const cached = getOrderById(orderId) || (activeOrder?.id === orderId ? activeOrder : undefined);
     if (cached) return cached;
     try {
-      const fetched = await api.get<Order>(`/api/orders/${orderId}`);
+      // Attach this device's capability token (if it created the order) so
+      // the server returns the full record; without it the server returns
+      // only the stripped public view (status/items/total, no PII).
+      const token = loadOrderTokens()[orderId];
+      const path = token ? `/api/orders/${orderId}?token=${encodeURIComponent(token)}` : `/api/orders/${orderId}`;
+      const fetched = await api.get<Order>(path);
       setActiveOrder(fetched);
       return fetched;
     } catch {
@@ -478,6 +554,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         resolveWaiterCall,
         ownerSettings,
         updateOwnerSettings,
+        claimOrderPayment,
         markOrderPaid,
         verifyOrderPayment,
         deleteOrder,

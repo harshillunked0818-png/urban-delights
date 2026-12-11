@@ -60,11 +60,13 @@ export interface Order {
   estimatedMinutes: number;
   notes?: string;
   paymentMethod: "UPI / QR" | "Cash on Counter" | "Card";
-  paymentStatus: "paid" | "pending";
+  paymentStatus: "paid" | "pending" | "claimed";
   paymentId?: string; // UPI txn / reference id entered by customer
+  claimedAt?: string; // when the customer claimed payment (awaiting owner verification)
   paidAt?: string;
   paidToUpiId?: string; // owner's UPI ID the money was sent to
   paymentVerifiedByOwner?: boolean;
+  accessToken?: string; // capability token returned only to the order creator
 }
 
 export interface OwnerSettings {

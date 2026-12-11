@@ -1,32 +1,34 @@
 import { defineHandler } from "nitro";
 import { getRequestHeader, getRequestURL } from "nitro/h3";
 import {
-  MAX_OWNER_ACCOUNTS,
-  countOwnerAccounts,
   getSessionFromCookie,
-  isAllowlistedEmail,
+  isVerifiedAllowlistedOwner,
 } from "../../utils/session";
 
 /**
- * Public status for the auth page + owner gate:
- * - registrationOpen: whether a new owner account may still register
- * - isAllowlisted: whether the currently signed-in user is an authorized owner
+ * Public status for the auth page + owner gate.
+ *
+ * Deliberately minimal for anonymous callers: it must not disclose whether
+ * owner accounts exist or whether registration is open (that helps an
+ * attacker time a takeover attempt). `registrationOpen` is always false —
+ * public sign-up is closed and only allowlisted owner emails may register
+ * (enforced in the auth proxy). `isOwner` reflects only the caller's own
+ * session.
  */
 export default defineHandler(async (event) => {
-  const ownerCount = await countOwnerAccounts();
   const url = getRequestURL(event);
   const session = await getSessionFromCookie(
     getRequestHeader(event, "cookie") ?? null,
     url.protocol === "http:",
   );
-  const isAllowlisted = session?.user
-    ? await isAllowlistedEmail(session.user.email)
+  const isOwner = session?.user
+    ? await isVerifiedAllowlistedOwner(session.user)
     : false;
 
   return {
-    ownerCount,
-    maxOwners: MAX_OWNER_ACCOUNTS,
-    registrationOpen: ownerCount < MAX_OWNER_ACCOUNTS,
-    isAllowlisted,
+    registrationOpen: false,
+    isOwner,
+    // Back-compat alias for older clients.
+    isAllowlisted: isOwner,
   };
 });

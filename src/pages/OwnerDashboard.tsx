@@ -194,6 +194,7 @@ export const OwnerDashboard: React.FC = () => {
   const isToday = (iso: string) => new Date(iso).toDateString() === todayStr;
   const activeOrders = orders.filter((o) => !["completed", "cancelled"].includes(o.status));
   const paidOrders = orders.filter((o) => o.paymentStatus === "paid" && o.status !== "cancelled");
+  const claimedOrders = orders.filter((o) => o.paymentStatus === "claimed" && o.status !== "cancelled");
   const pendingPayOrders = orders.filter((o) => o.paymentStatus === "pending" && o.status !== "cancelled");
   const revenueToday = orders.filter((o) => isToday(o.createdAt) && o.paymentStatus === "paid").reduce((s, o) => s + o.total, 0);
   const revenueTotal = paidOrders.reduce((s, o) => s + o.total, 0);
@@ -318,8 +319,15 @@ export const OwnerDashboard: React.FC = () => {
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono font-bold text-kesari-900">{order.orderNumber}</span>
                 <Badge className={`border ${STATUS_STYLE[order.status]}`}>{order.status.toUpperCase()}</Badge>
-                <Badge variant={order.paymentStatus === "paid" ? "default" : "secondary"} className="text-xs">
-                  {order.paymentStatus === "paid" ? "PAID" : "PAYMENT PENDING"}
+                <Badge
+                  variant={order.paymentStatus === "paid" ? "default" : "secondary"}
+                  className={`text-xs ${order.paymentStatus === "claimed" ? "bg-amber-100 text-amber-800 border-amber-300" : ""}`}
+                >
+                  {order.paymentStatus === "paid"
+                    ? "PAID"
+                    : order.paymentStatus === "claimed"
+                      ? "CLAIMED — VERIFY IN BANK"
+                      : "PAYMENT PENDING"}
                 </Badge>
                 {order.paymentStatus === "paid" && order.paymentVerifiedByOwner && (
                   <Badge className="bg-emerald-600 text-white text-xs"><ShieldCheck className="w-3 h-3 mr-1" />Verified in bank</Badge>
@@ -368,6 +376,11 @@ export const OwnerDashboard: React.FC = () => {
             {flow.next && (
               <Button size="sm" className="bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-semibold" onClick={() => updateOrderStatus(order.id, flow.next!)}>
                 <Check className="w-4 h-4 mr-1" /> {flow.label}
+              </Button>
+            )}
+            {order.paymentStatus === "claimed" && order.status !== "cancelled" && (
+              <Button size="sm" className="rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold" onClick={() => markOrderPaid(order.id)}>
+                <ShieldCheck className="w-4 h-4 mr-1" /> Verify claim &amp; mark paid
               </Button>
             )}
             {order.paymentStatus === "pending" && order.status !== "cancelled" && (
@@ -729,6 +742,8 @@ export const OwnerDashboard: React.FC = () => {
                           <td className="px-3 py-3">
                             {o.paymentStatus === "paid" ? (
                               <Badge className="bg-emerald-600 text-white text-[10px]">PAID{o.paymentVerifiedByOwner ? " • VERIFIED" : ""}</Badge>
+                            ) : o.paymentStatus === "claimed" ? (
+                              <Badge className="bg-amber-500 text-white text-[10px]">CLAIMED — VERIFY</Badge>
                             ) : (
                               <Badge variant="secondary" className="text-[10px]">PENDING</Badge>
                             )}
@@ -738,7 +753,9 @@ export const OwnerDashboard: React.FC = () => {
                             {o.paidToUpiId && <div className="font-mono text-[11px]">→ {o.paidToUpiId}</div>}
                           </td>
                           <td className="px-5 py-3 text-right whitespace-nowrap">
-                            {o.paymentStatus === "pending" && o.status !== "cancelled" ? (
+                            {o.paymentStatus === "claimed" && o.status !== "cancelled" ? (
+                              <Button size="sm" className="bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-xs font-bold" onClick={() => markOrderPaid(o.id)}>Verify &amp; Mark Paid</Button>
+                            ) : o.paymentStatus === "pending" && o.status !== "cancelled" ? (
                               <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold" onClick={() => markOrderPaid(o.id)}>Mark Paid</Button>
                             ) : o.paymentStatus === "paid" ? (
                               <Button size="sm" variant="outline" className={`rounded-lg text-xs font-bold ${o.paymentVerifiedByOwner ? "border-emerald-300 text-emerald-700 bg-emerald-50" : "border-stone-200"}`} onClick={() => verifyOrderPayment(o.id, !o.paymentVerifiedByOwner)}>
@@ -762,8 +779,8 @@ export const OwnerDashboard: React.FC = () => {
                 <p className="font-bold text-kesari-900 flex items-center gap-2"><ShieldCheck className="w-4 h-4" /> How the money reaches you</p>
                 <p>1. Customer scans the QR / taps “Pay with UPI app” on the payment screen.</p>
                 <p>2. The amount is pre-filled and addressed to <span className="font-mono font-semibold text-stone-800">{ownerSettings.upiId}</span> — it lands directly in your <span className="font-semibold">{ownerSettings.bankName}</span> account.</p>
-                <p>3. Customer taps “I’ve Paid” and enters the UPI reference ID. The order shows here as <b>Paid</b>.</p>
-                <p>4. You match it in your bank app and tap <b>Verify</b>. Cash orders: tap <b>Mark Paid</b> after collecting cash at the counter.</p>
+                <p>3. Customer taps “I’ve Paid” and enters the UPI reference ID. The order shows here as <b>Claimed — verify in bank</b> (not paid yet).</p>
+                <p>4. You match it in your bank app and tap <b>Verify claim &amp; mark paid</b>. Cash/card orders: tap <b>Mark Paid</b> after collecting payment at the counter.</p>
               </CardContent>
             </Card>
           </TabsContent>

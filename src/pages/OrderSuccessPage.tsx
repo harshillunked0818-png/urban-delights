@@ -150,22 +150,26 @@ export const OrderSuccessPage: React.FC = () => {
                     })}
                   </div>
                 </div>
-                <div className="col-span-2">
-                  <div className="text-xs text-stone-500 uppercase tracking-wider font-semibold">
-                    Customer
+                {order.customerName && (
+                  <div className="col-span-2">
+                    <div className="text-xs text-stone-500 uppercase tracking-wider font-semibold">
+                      Customer
+                    </div>
+                    <div className="font-medium text-stone-900">
+                      {order.customerName}
+                    </div>
                   </div>
-                  <div className="font-medium text-stone-900">
-                    {order.customerName}
+                )}
+                {order.customerPhone && (
+                  <div className="col-span-2">
+                    <div className="text-xs text-stone-500 uppercase tracking-wider font-semibold">
+                      Phone
+                    </div>
+                    <div className="font-medium text-stone-900">
+                      {order.customerPhone}
+                    </div>
                   </div>
-                </div>
-                <div className="col-span-2">
-                  <div className="text-xs text-stone-500 uppercase tracking-wider font-semibold">
-                    Phone
-                  </div>
-                  <div className="font-medium text-stone-900">
-                    {order.customerPhone}
-                  </div>
-                </div>
+                )}
               </div>
 
               <div className="flex items-center justify-between py-3 border-b border-kesari-100">
@@ -177,9 +181,11 @@ export const OrderSuccessPage: React.FC = () => {
                 </div>
                 <Badge
                   variant={order.paymentStatus === "paid" ? "default" : "secondary"}
-                  className="text-xs"
+                  className={`text-xs ${order.paymentStatus === "claimed" ? "bg-amber-100 text-amber-800 border-amber-300" : ""}`}
                 >
-                  {order.paymentStatus.charAt(0).toUpperCase() + order.paymentStatus.slice(1)}
+                  {order.paymentStatus === "claimed"
+                    ? "Claimed — verifying"
+                    : order.paymentStatus.charAt(0).toUpperCase() + order.paymentStatus.slice(1)}
                 </Badge>
               </div>
 
@@ -247,7 +253,7 @@ export const OrderSuccessPage: React.FC = () => {
                   </div>
                 )}
                 <div className="flex justify-between text-base font-bold border-t border-stone-100 pt-2">
-                  <span className="text-stone-900">Total Paid</span>
+                  <span className="text-stone-900">{order.paymentStatus === "paid" ? "Total Paid" : "Total"}</span>
                   <span className="text-kesari-700">
                     ₹{order.total.toFixed(2)}
                   </span>

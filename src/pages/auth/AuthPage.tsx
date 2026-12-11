@@ -5,9 +5,8 @@ import { authClient } from "@/lib/auth-client";
 import "./auth.css";
 
 type AuthStatus = {
-  ownerCount: number;
-  maxOwners: number;
   registrationOpen: boolean;
+  isOwner: boolean;
   isAllowlisted: boolean;
 };
 
@@ -30,13 +29,15 @@ export const AuthPage: React.FC = () => {
   }, []);
 
   const requestedPath = path || "sign-in";
+  // Public sign-up is closed: only allowlisted owner emails may register
+  // (enforced server-side in the auth proxy). Send everyone else to sign-in.
   const registrationClosed = status !== null && !status.registrationOpen;
   const viewPath =
     requestedPath === "sign-up" && registrationClosed ? "sign-in" : requestedPath;
 
   const signOutAndGoHome = async () => {
     try {
-      await authClient.signOut();
+      await authClient.signOut({} as any);
     } catch {
       /* already signed out */
     }
@@ -52,11 +53,11 @@ export const AuthPage: React.FC = () => {
           <p>Owner Console — sign in to manage orders, payments &amp; table service.</p>
         </div>
 
-        {status && !status.isAllowlisted && status.ownerCount >= status.maxOwners ? (
+        {status && !status.isOwner ? (
           <div className="kesari-auth-closed">
             <p className="kesari-auth-closed-title">Owner access is restricted</p>
             <p>
-              Registration is closed — only the two authorized owner accounts can
+              Registration is closed — only the authorized owner accounts can
               sign in to the Owner Console.
             </p>
             <button type="button" onClick={signOutAndGoHome} className="kesari-auth-closed-btn">
