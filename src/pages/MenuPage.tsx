@@ -126,7 +126,7 @@ export const MenuPage: React.FC = () => {
       </div>
 
       {/* Search & Category Bar */}
-      <div className="max-w-7xl mx-auto px-4 py-6 sticky top-0 z-30 bg-[#FFFDF9]/95 backdrop-blur-sm">
+      <div className="max-w-7xl mx-auto px-4 py-6">
         <div className="flex flex-col lg:flex-row gap-4 lg:items-center">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-stone-400" />
