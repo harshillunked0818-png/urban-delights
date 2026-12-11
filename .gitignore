@@ -30,6 +30,15 @@ dist-ssr
 .last-run.json
 .dyad/
 
+# Environment files (secrets — never commit; set these in Vercel instead)
+.env
+.env.local
+.env.*.local
+
+# Vercel local state / build output
+.vercel
+.output
+
 # Playwright test artifacts
 /e2e-tests/fixtures/dyad/preview-dns.cjs
 
