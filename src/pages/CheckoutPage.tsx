@@ -1,14 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { useRestaurant } from "@/context/RestaurantContext";
 import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -26,7 +25,6 @@ import {
   ShoppingBag,
   ArrowLeft,
   Clock,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -47,7 +45,6 @@ export const CheckoutPage: React.FC = () => {
     placeOrder,
     promoCode,
     appliedDiscountPercent,
-    removePromoCode,
   } = useRestaurant();
 
   const [formData, setFormData] = useState({
@@ -55,10 +52,7 @@ export const CheckoutPage: React.FC = () => {
     customerPhone: "",
     deliveryAddress: "",
     notes: "",
-    paymentMethod: "UPI / QR" as
-      | "UPI / QR"
-      | "Cash on Counter"
-      | "Card",
+    paymentMethod: "UPI / QR" as "UPI / QR" | "Cash on Counter" | "Card",
   });
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
 
@@ -122,7 +116,6 @@ export const CheckoutPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-[#FFFDF9] text-stone-900">
-      {/* Top Nav */}
       <nav className="bg-white border-b border-kesari-100 px-4 py-3">
         <div className="max-w-4xl mx-auto">
           <Button
@@ -139,7 +132,6 @@ export const CheckoutPage: React.FC = () => {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
         <div className="grid lg:grid-cols-3 gap-8">
-          {/* Left: Checkout Form */}
           <div className="lg:col-span-2 space-y-6">
             <Card className="border-kesari-100 rounded-3xl overflow-hidden">
               <CardHeader className="bg-kesari-50 border-b border-kesari-100">
@@ -214,48 +206,46 @@ export const CheckoutPage: React.FC = () => {
                       onChange={(e) =>
                         setFormData({ ...formData, notes: e.target.value })
                       }
-                        placeholder="e.g. Extra chutney, mild spice, leave at door..."
-                        className="rounded-xl border-kesari-200 focus-visible:ring-kesari-500 h-32"
-                      />
-                    </div>
+                      placeholder="e.g. Extra chutney, mild spice, leave at door..."
+                      className="rounded-xl border-kesari-200 focus-visible:ring-kesari-500 h-32"
+                    />
+                  </div>
 
-                    <div className="space-y-3 pt-2 border-t border-kesari-100">
-                      <Label className="text-sm font-medium text-stone-700">
-                        Payment Method
-                      </Label>
-                      <div className="grid grid-cols-3 gap-3">
-                        {[
-                          { id: "UPI / QR", label: "UPI / QR", icon: <QrCode className="w-4 h-4" /> },
-                          { id: "Cash on Counter", label: "Cash", icon: <CreditCard className="w-4 h-4" /> },
-                          { id: "Card", label: "Card", icon: <CreditCard className="w-4 h-4" /> },
-                        ].map((method) => {
-                          const active = formData.paymentMethod === method.id;
-                          return (
-                            <button
-                              key={method.id}
-                              type="button"
-                              onClick={() =>
-                                setFormData({ ...formData, paymentMethod: method.id })
-                              }
-                              className={`flex flex-col items-center justify-center gap-2 p-3 rounded-xl border transition-all ${
-                                active
-                                  ? "bg-kesari-50 border-kesari-500 text-kesari-700 shadow-sm"
-                                  : "bg-white border-stone-200 text-stone-600 hover:border-stone-300"
-                              }`}
-                            >
-                              {method.icon}
-                              <span className="text-xs font-medium">{method.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                  <div className="space-y-3 pt-2 border-t border-kesari-100">
+                    <Label className="text-sm font-medium text-stone-700">
+                      Payment Method
+                    </Label>
+                    <div className="grid grid-cols-3 gap-3">
+                      {[
+                        { id: "UPI / QR", label: "UPI / QR", icon: <QrCode className="w-4 h-4" /> },
+                        { id: "Cash on Counter", label: "Cash", icon: <CreditCard className="w-4 h-4" /> },
+                        { id: "Card", label: "Card", icon: <CreditCard className="w-4 h-4" /> },
+                      ].map((method) => {
+                        const active = formData.paymentMethod === method.id;
+                        return (
+                          <button
+                            key={method.id}
+                            type="button"
+                            onClick={() =>
+                              setFormData({ ...formData, paymentMethod: method.id })
+                            }
+                            className={`flex flex-col items-center justify-center gap-2 p-3 rounded-xl border transition-all ${
+                              active
+                                ? "bg-kesari-50 border-kesari-500 text-kesari-700 shadow-sm"
+                                : "bg-white border-stone-200 text-stone-600 hover:border-stone-300"
+                            }`}
+                          >
+                            {method.icon}
+                            <span className="text-xs font-medium">{method.label}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </form>
               </CardContent>
             </Card>
 
-            {/* Order Mode Selector */}
             <Card className="border-kesari-100 rounded-3xl overflow-hidden">
               <CardHeader className="bg-kesari-50 border-b border-kesari-100">
                 <div className="flex items-center gap-2">
@@ -340,7 +330,6 @@ export const CheckoutPage: React.FC = () => {
             </Card>
           </div>
 
-          {/* Right: Order Summary */}
           <div className="lg:col-span-1">
             <Card className="border-kesari-100 rounded-3xl overflow-hidden shadow-sm sticky top-6">
               <CardHeader className="bg-kesari-50 border-b border-kesari-100">
@@ -353,10 +342,7 @@ export const CheckoutPage: React.FC = () => {
               </CardHeader>
               <CardContent className="p-6 space-y-4">
                 {cart.map((item) => (
-                  <div
-                    key={item.menuItemId}
-                    className="flex gap-3 items-start"
-                  >
+                  <div key={item.menuItemId} className="flex gap-3 items-start">
                     <div className="w-12 h-12 rounded-xl overflow-hidden shrink-0 bg-stone-100">
                       <img
                         src={item.image}
@@ -437,7 +423,7 @@ export const CheckoutPage: React.FC = () => {
                         <Clock className="w-4 h-4 animate-spin" />
                         Placing Order...
                       </>
-                    : (
+                    ) : (
                       <>
                         Place Order <ArrowRight className="w-4 h-4" />
                       </>
