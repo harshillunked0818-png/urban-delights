@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useRestaurant } from "@/context/RestaurantContext";
-import { RESTAURANT_TABLES, RESTAURANT_INFO, MENU_ITEMS } from "@/data/restaurantData";
+import { RESTAURANT_TABLES, RESTAURANT_INFO } from "@/data/restaurantData";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CallWaiterDialog } from "@/components/CallWaiterDialog";
@@ -21,7 +21,7 @@ import { toast } from "sonner";
 const TableDiningPage: React.FC = () => {
   const { tableId } = useParams<{ tableId: string }>();
   const navigate = useNavigate();
-  const { setSelectedTable, setOrderType, addToCart, cartItemCount } = useRestaurant();
+  const { setSelectedTable, setOrderType, addToCart, cartItemCount, menuItems } = useRestaurant();
   const [callWaiterOpen, setCallWaiterOpen] = useState(false);
 
   // Normalize table number (e.g. "T-04", "t-04", "4" -> "T-04")
@@ -50,7 +50,7 @@ const TableDiningPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formattedTableNumber]);
 
-  const featuredSpecials = MENU_ITEMS.filter((item) => item.isChefSpecial || item.isBestSeller).slice(0, 4);
+  const featuredSpecials = menuItems.filter((item) => item.isChefSpecial || item.isBestSeller).slice(0, 4);
 
   return (
     <div className="min-h-screen bg-[#FFFDF9] text-stone-900 pb-20">

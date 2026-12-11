@@ -18,6 +18,9 @@ export interface MenuItem {
     name: string;
     choices: { label: string; extraPrice: number }[];
   }[];
+  /** Owner-only fields (present on the full owner menu, absent publicly). */
+  status?: "available" | "hidden";
+  sortOrder?: number;
 }
 
 export interface RestaurantTable {

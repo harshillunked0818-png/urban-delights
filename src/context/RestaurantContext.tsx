@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import { MenuItem, Order, OrderItem, OrderStatus, OrderType, OwnerSettings, DEFAULT_OWNER_SETTINGS } from "@/data/restaurantData";
+import { MenuItem, Order, OrderItem, OrderStatus, OrderType, OwnerSettings, DEFAULT_OWNER_SETTINGS, MENU_ITEMS as STATIC_MENU_ITEMS } from "@/data/restaurantData";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import confetti from "canvas-confetti";
@@ -52,6 +52,18 @@ interface RestaurantContextType {
   refreshWaiterCalls: () => Promise<void>;
   callWaiter: (tableNumber: string, type: WaiterCall["type"], message?: string) => Promise<void>;
   resolveWaiterCall: (callId: string) => Promise<void>;
+
+  // Menu (backed by Neon database via API — edited in the Owner Console's
+  // Menu Manager; falls back to the built-in list if the API is unreachable)
+  menuItems: MenuItem[];
+  menuLoading: boolean;
+  refreshMenu: () => Promise<void>;
+  /** Owner-only: every dish including hidden ones. */
+  ownerMenuItems: MenuItem[];
+  refreshOwnerMenu: () => Promise<void>;
+  createMenuItem: (payload: Partial<MenuItem>) => Promise<MenuItem>;
+  updateMenuItem: (id: string, patch: Partial<MenuItem>) => Promise<MenuItem>;
+  deleteMenuItem: (id: string) => Promise<void>;
 
   // Owner infra: bank / UPI routing + payment verification (server-side)
   ownerSettings: OwnerSettings;
@@ -184,6 +196,13 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // Owner settings — public subset for customers, full record for the owner
   const [ownerSettings, setOwnerSettings] = useState<OwnerSettings>(DEFAULT_OWNER_SETTINGS);
 
+  // Menu — public list (available dishes only) for customers; the owner list
+  // additionally includes hidden dishes. Starts from the built-in list so
+  // the menu renders instantly, then swaps in the database version.
+  const [menuItems, setMenuItems] = useState<MenuItem[]>(STATIC_MENU_ITEMS);
+  const [menuLoading, setMenuLoading] = useState(false);
+  const [ownerMenuItems, setOwnerMenuItems] = useState<MenuItem[]>([]);
+
   const refreshOrders = useCallback(async () => {
     setOrdersLoading(true);
     try {
@@ -224,12 +243,62 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
   }, []);
 
+  const refreshMenu = useCallback(async () => {
+    setMenuLoading(true);
+    try {
+      const data = await api.get<MenuItem[]>("/api/menu");
+      if (Array.isArray(data)) setMenuItems(data);
+    } catch {
+      // Keep the built-in list if the API is unreachable.
+    } finally {
+      setMenuLoading(false);
+    }
+  }, []);
+
+  const refreshOwnerMenu = useCallback(async () => {
+    try {
+      const data = await api.get<MenuItem[]>("/api/owner/menu");
+      if (Array.isArray(data)) setOwnerMenuItems(data);
+    } catch {
+      // Not signed in as owner — the owner list stays empty.
+    }
+  }, []);
+
+  const createMenuItem = async (payload: Partial<MenuItem>): Promise<MenuItem> => {
+    const created = await api.post<MenuItem>("/api/owner/menu", payload);
+    setOwnerMenuItems((prev) => [...prev, created]);
+    if (created.status === "available" || !created.status) {
+      setMenuItems((prev) => [...prev, created]);
+    }
+    toast.success(`"${created.name}" added to the menu`);
+    return created;
+  };
+
+  const updateMenuItem = async (id: string, patch: Partial<MenuItem>): Promise<MenuItem> => {
+    const updated = await api.patch<MenuItem>(`/api/owner/menu/${id}`, patch);
+    setOwnerMenuItems((prev) => prev.map((m) => (m.id === id ? updated : m)));
+    setMenuItems((prev) => {
+      if (updated.status === "hidden") return prev.filter((m) => m.id !== id);
+      const exists = prev.some((m) => m.id === id);
+      return exists ? prev.map((m) => (m.id === id ? updated : m)) : [...prev, updated];
+    });
+    return updated;
+  };
+
+  const deleteMenuItem = async (id: string): Promise<void> => {
+    await api.delete(`/api/owner/menu/${id}`);
+    setOwnerMenuItems((prev) => prev.filter((m) => m.id !== id));
+    setMenuItems((prev) => prev.filter((m) => m.id !== id));
+    toast.info("Dish permanently removed from the menu");
+  };
+
   // Load public settings on mount; try owner lists too (succeeds only when signed in)
   useEffect(() => {
     refreshSettings();
     refreshOrders();
     refreshWaiterCalls();
-  }, [refreshSettings, refreshOrders, refreshWaiterCalls]);
+    refreshMenu();
+  }, [refreshSettings, refreshOrders, refreshWaiterCalls, refreshMenu]);
 
   // Poll for live updates while the owner console is open (orders list non-empty
   // or page is /owner). Cheap and reliable for a single-restaurant setup.
@@ -239,13 +308,14 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       if (window.location.pathname.startsWith("/owner")) {
         refreshOrders();
         refreshWaiterCalls();
+        refreshMenu();
       }
     };
     pollTimer.current = window.setInterval(tick, 8000);
     return () => {
       if (pollTimer.current) window.clearInterval(pollTimer.current);
     };
-  }, [refreshOrders, refreshWaiterCalls]);
+  }, [refreshOrders, refreshWaiterCalls, refreshMenu]);
 
   const updateOwnerSettings = async (patch: Partial<OwnerSettings>) => {
     try {
@@ -600,6 +670,14 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         refreshWaiterCalls,
         callWaiter,
         resolveWaiterCall,
+        menuItems,
+        menuLoading,
+        refreshMenu,
+        ownerMenuItems,
+        refreshOwnerMenu,
+        createMenuItem,
+        updateMenuItem,
+        deleteMenuItem,
         ownerSettings,
         updateOwnerSettings,
         claimOrderPayment,

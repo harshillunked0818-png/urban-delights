@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRestaurant } from "@/context/RestaurantContext";
 import { ScanQrDialog } from "@/components/ScanQrDialog";
-import { RESTAURANT_INFO, MENU_ITEMS, MENU_CATEGORIES } from "@/data/restaurantData";
+import { RESTAURANT_INFO, MENU_CATEGORIES } from "@/data/restaurantData";
 import {
   ArrowRight,
   UtensilsCrossed,
@@ -24,11 +24,11 @@ import {
 
 export const Index: React.FC = () => {
   const navigate = useNavigate();
-  const { cartItemCount } = useRestaurant();
+  const { cartItemCount, menuItems } = useRestaurant();
   const [scanQrOpen, setScanQrOpen] = useState(false);
 
   // Featured dishes for homepage (chef specials & best sellers)
-  const featuredDishes = MENU_ITEMS.filter(
+  const featuredDishes = menuItems.filter(
     (item) => item.isChefSpecial || item.isBestSeller
   ).slice(0, 6);
 

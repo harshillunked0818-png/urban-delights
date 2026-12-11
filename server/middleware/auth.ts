@@ -35,6 +35,8 @@ function isOwnerPath(pathname: string): boolean {
   }
   if (pathname.startsWith("/api/owner/")) return true;
   if (/^\/api\/waiter-calls\/[^/]+$/.test(pathname)) return true;
+  // Menu Manager writes (POST/PATCH/DELETE under /api/owner/menu) are already
+  // covered by the /api/owner/ prefix above; the public GET /api/menu is not.
   return false;
 }
 

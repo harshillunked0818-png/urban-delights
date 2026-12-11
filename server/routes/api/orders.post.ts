@@ -47,7 +47,7 @@ export default defineHandler(async (event) => {
   // deliveryFee / discount / total and per-item prices are ignored.
   let priced;
   try {
-    priced = priceOrder({
+    priced = await priceOrder({
       items: body.items,
       orderType,
       promoCode: body.promoCode,

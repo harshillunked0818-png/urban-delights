@@ -75,6 +75,30 @@ export function rowToWaiterCall(row: any) {
   };
 }
 
+/** DB row → client MenuItem shape (plus owner-only status/sortOrder). */
+export function rowToMenuItem(row: any) {
+  return {
+    id: row.id,
+    name: row.name,
+    hindiName: row.hindi_name ?? undefined,
+    category: row.category,
+    price: Number(row.price),
+    description: row.description ?? "",
+    image: row.image ?? "",
+    isVeg: row.is_veg,
+    isJainAvailable: row.is_jain_available,
+    spiceLevel: row.spice_level,
+    isChefSpecial: row.is_chef_special,
+    isBestSeller: row.is_best_seller,
+    prepTimeMinutes: row.prep_time_minutes,
+    calories: row.calories ?? undefined,
+    tags: Array.isArray(row.tags) ? row.tags : [],
+    options: Array.isArray(row.options) ? row.options : undefined,
+    status: row.status,
+    sortOrder: row.sort_order,
+  };
+}
+
 export function rowToSettings(row: any, full: boolean) {
   // Public view (full=false): only what customers need to pay — business
   // name, UPI ID, bank name, scanner and accepted methods. The owner's

@@ -1,14 +1,17 @@
 // Server-side pricing — the single source of truth for order totals.
 //
 // The browser must NEVER be trusted for prices: it can send any number it
-// wants. This module looks every item up by `menuItemId` in the server-held
-// menu below, validates the chosen options against that item's real option
-// list, validates promo codes against the server table, and recomputes
-// subtotal / tax / delivery fee / discount / total from scratch.
+// wants. This module loads the menu from the `menu_items` table (the same
+// table the Owner Console's Menu Manager edits), validates the chosen
+// options against each item's real option list, validates promo codes
+// against the server table, and recomputes subtotal / tax / delivery fee /
+// discount / total from scratch.
 //
-// IMPORTANT: keep MENU_PRICES in sync with the customer-facing menu in
-// src/data/restaurantData.ts (MENU_ITEMS). Prices here are what customers
-// are actually charged.
+// Only dishes marked `available` in the Menu Manager can be ordered —
+// hidden or deleted dishes are rejected here, so a stale cart can never
+// sneak an unavailable dish through.
+
+import { sql } from "./db";
 
 export interface ServerMenuOptionChoice {
   label: string;
@@ -27,182 +30,6 @@ export interface ServerMenuItem {
   image: string;
   options?: ServerMenuOption[];
 }
-
-export const MENU_PRICES: Record<string, ServerMenuItem> = {
-  // Specials
-  "kf-special-1": {
-    id: "kf-special-1",
-    name: "Royal Kesari Halwa",
-    price: 180,
-    image: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80",
-    options: [
-      {
-        name: "Serving Size",
-        choices: [
-          { label: "Regular (200g)", extraPrice: 0 },
-          { label: "Family Tub (450g)", extraPrice: 160 },
-        ],
-      },
-    ],
-  },
-  "kf-special-2": {
-    id: "kf-special-2",
-    name: "Kesari Handi Dum Biryani",
-    price: 320,
-    image: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80",
-    options: [
-      {
-        name: "Spice Preference",
-        choices: [
-          { label: "Royal Mild", extraPrice: 0 },
-          { label: "Traditional Medium", extraPrice: 0 },
-          { label: "Spicy Nizam Style", extraPrice: 0 },
-        ],
-      },
-    ],
-  },
-  "kf-special-3": {
-    id: "kf-special-3",
-    name: "Paneer Lababdar Kesari",
-    price: 310,
-    image: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-special-4": {
-    id: "kf-special-4",
-    name: "Ghee Roast Masala Dosa",
-    price: 195,
-    image: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80",
-  },
-
-  // Starters & Chaat
-  "kf-starter-1": {
-    id: "kf-starter-1",
-    name: "Amritsari Paneer Tikka",
-    price: 260,
-    image: "https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-starter-2": {
-    id: "kf-starter-2",
-    name: "Old-Town Samosa Chaat",
-    price: 130,
-    image: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-starter-3": {
-    id: "kf-starter-3",
-    name: "Crispy Saffron Corn Seekh",
-    price: 240,
-    image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-starter-4": {
-    id: "kf-starter-4",
-    name: "Kesari Dahi Bhalla Royale",
-    price: 150,
-    image: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=800&q=80",
-  },
-
-  // Mains & Curries
-  "kf-main-1": {
-    id: "kf-main-1",
-    name: "Dal Kesari Makhani",
-    price: 240,
-    image: "https://images.unsplash.com/photo-1546833998-877b37c2e5c6?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-main-2": {
-    id: "kf-main-2",
-    name: "Kashmiri Shahi Dum Aloo",
-    price: 230,
-    image: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-main-3": {
-    id: "kf-main-3",
-    name: "Malai Kofta Dilkush",
-    price: 280,
-    image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-main-4": {
-    id: "kf-main-4",
-    name: "Pindi Chole Masala",
-    price: 210,
-    image: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=800&q=80",
-  },
-
-  // Tiffin & South
-  "kf-tiffin-1": {
-    id: "kf-tiffin-1",
-    name: "Ghee Podi Button Idlis (12 Pcs)",
-    price: 160,
-    image: "https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-tiffin-2": {
-    id: "kf-tiffin-2",
-    name: "Kesari Special Onion Uttapam",
-    price: 175,
-    image: "https://images.unsplash.com/photo-1668236543090-82eba5ee5976?auto=format&fit=crop&w=800&q=80",
-  },
-
-  // Breads
-  "kf-bread-1": {
-    id: "kf-bread-1",
-    name: "Garlic Saffron Butter Naan",
-    price: 65,
-    image: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-bread-2": {
-    id: "kf-bread-2",
-    name: "Laccha Paratha Pudina",
-    price: 60,
-    image: "https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-bread-3": {
-    id: "kf-bread-3",
-    name: "Tandoori Roti Basket (4 Pcs)",
-    price: 90,
-    image: "https://images.unsplash.com/photo-1546833998-877b37c2e5c6?auto=format&fit=crop&w=800&q=80",
-  },
-
-  // Desserts
-  "kf-dessert-1": {
-    id: "kf-dessert-1",
-    name: "Gulab Jamun with Saffron Rabdi",
-    price: 140,
-    image: "https://images.unsplash.com/photo-1601050690597-df0568f70950?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-dessert-2": {
-    id: "kf-dessert-2",
-    name: "Royal Matka Kulfi",
-    price: 120,
-    image: "https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=800&q=80",
-  },
-
-  // Beverages
-  "kf-bev-1": {
-    id: "kf-bev-1",
-    name: "Kesari Badam Milk (Chilled/Hot)",
-    price: 95,
-    image: "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=800&q=80",
-    options: [
-      {
-        name: "Temperature",
-        choices: [
-          { label: "Chilled with Ice", extraPrice: 0 },
-          { label: "Hot & Frothy", extraPrice: 0 },
-        ],
-      },
-    ],
-  },
-  "kf-bev-2": {
-    id: "kf-bev-2",
-    name: "Heritage Saffron Masala Chai",
-    price: 50,
-    image: "https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?auto=format&fit=crop&w=800&q=80",
-  },
-  "kf-bev-3": {
-    id: "kf-bev-3",
-    name: "Royal Mango Lassi",
-    price: 110,
-    image: "https://images.unsplash.com/photo-1631452180519-c014fe946bc7?auto=format&fit=crop&w=800&q=80",
-  },
-};
 
 /** Promo codes the server honours, mapped to their discount percent. */
 export const PROMO_CODES: Record<string, number> = {
@@ -243,23 +70,42 @@ export class PricingError extends Error {
 
 const round2 = (n: number) => Number(n.toFixed(2));
 
+/** Load every currently-available dish from the database, keyed by id. */
+export async function loadAvailableMenu(): Promise<Map<string, ServerMenuItem>> {
+  const rows = await sql`
+    SELECT id, name, price, image, options
+    FROM menu_items
+    WHERE status = 'available'`;
+  const menu = new Map<string, ServerMenuItem>();
+  for (const row of rows as any[]) {
+    menu.set(row.id, {
+      id: row.id,
+      name: row.name,
+      price: Number(row.price),
+      image: row.image ?? "",
+      options: Array.isArray(row.options) ? row.options : undefined,
+    });
+  }
+  return menu;
+}
+
 /**
  * Recompute an order's pricing entirely on the server.
  *
  * Only `menuItemId`, `quantity`, `selectedOptions` and `specialInstructions`
- * are taken from the client. Names, images and prices come from MENU_PRICES;
- * option surcharges come from the item's real option definitions; the promo
- * discount comes from PROMO_CODES. Any client-supplied price/total fields
- * are ignored by the caller.
+ * are taken from the client. Names, images and prices come from the
+ * `menu_items` table; option surcharges come from the item's real option
+ * definitions; the promo discount comes from PROMO_CODES. Any
+ * client-supplied price/total fields are ignored by the caller.
  *
- * Throws PricingError (400) on unknown items, invalid quantities, invalid
- * options, or unknown promo codes.
+ * Throws PricingError (400) on unknown/unavailable items, invalid
+ * quantities, invalid options, or unknown promo codes.
  */
-export function priceOrder(input: {
+export async function priceOrder(input: {
   items: unknown;
   orderType: unknown;
   promoCode?: unknown;
-}): PricedOrder {
+}): Promise<PricedOrder> {
   const rawItems = input.items;
   if (!Array.isArray(rawItems) || rawItems.length === 0) {
     throw new PricingError("Order must have items");
@@ -268,9 +114,11 @@ export function priceOrder(input: {
     throw new PricingError("Order has too many distinct items");
   }
 
+  const menu = await loadAvailableMenu();
+
   const items: PricedOrderItem[] = rawItems.map((raw: any, index: number) => {
     const menuItemId = typeof raw?.menuItemId === "string" ? raw.menuItemId : "";
-    const menuItem = MENU_PRICES[menuItemId];
+    const menuItem = menu.get(menuItemId);
     if (!menuItem) {
       throw new PricingError(`Unknown menu item: ${menuItemId || "(missing id)"}`);
     }

@@ -16,9 +16,9 @@ import { useRestaurant } from "@/context/RestaurantContext";
 import { DishDetailModal } from "@/components/DishDetailModal";
 import { CartDrawer } from "@/components/CartDrawer";
 import {
-  MENU_ITEMS,
   MENU_CATEGORIES,
   RESTAURANT_INFO,
+  type MenuItem,
 } from "@/data/restaurantData";
 import {
   Search,
@@ -54,7 +54,7 @@ export const MenuPage: React.FC = () => {
     searchParams.get("category") || "all"
   );
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedDish, setSelectedDish] = useState<typeof MENU_ITEMS[number] | null>(null);
+  const [selectedDish, setSelectedDish] = useState<MenuItem | null>(null);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
 
   const {
@@ -63,6 +63,8 @@ export const MenuPage: React.FC = () => {
     cartItemCount,
     orderType,
     selectedTable,
+    menuItems,
+    menuLoading,
   } = useRestaurant();
 
   // Check if cart drawer should open from URL param
@@ -70,7 +72,7 @@ export const MenuPage: React.FC = () => {
 
   // Filter menu items
   const filteredItems = useMemo(() => {
-    return MENU_ITEMS.filter((item) => {
+    return menuItems.filter((item) => {
       const matchCategory =
         activeCategory === "all" || item.category === activeCategory;
       const matchSearch =
@@ -80,14 +82,14 @@ export const MenuPage: React.FC = () => {
           item.hindiName.toLowerCase().includes(searchQuery.toLowerCase()));
       return matchCategory && matchSearch;
     });
-  }, [activeCategory, searchQuery]);
+  }, [menuItems, activeCategory, searchQuery]);
 
-  const handleAddToCart = (item: typeof MENU_ITEMS[number]) => {
+  const handleAddToCart = (item: MenuItem) => {
     addToCart(item, 1);
     setCartDrawerOpen(true);
   };
 
-  const handleOpenDish = (item: typeof MENU_ITEMS[number]) => {
+  const handleOpenDish = (item: MenuItem) => {
     setSelectedDish(item);
   };
 
@@ -189,7 +191,19 @@ export const MenuPage: React.FC = () => {
           )}
         </div>
 
-        {filteredItems.length === 0 ? (
+        {menuLoading && filteredItems.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="w-20 h-20 rounded-full bg-kesari-50 flex items-center justify-center text-kesari-500 mb-4 animate-pulse">
+              <UtensilsCrossed className="w-10 h-10 opacity-60" />
+            </div>
+            <h3 className="font-serif font-bold text-stone-900 text-lg mb-2">
+              Setting the table…
+            </h3>
+            <p className="text-stone-500 max-w-xs mx-auto">
+              Loading today's menu from the kitchen.
+            </p>
+          </div>
+        ) : filteredItems.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center">
             <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 mb-4">
               <Search className="w-10 h-10 opacity-50" />

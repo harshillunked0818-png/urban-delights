@@ -42,6 +42,7 @@ import {
 import { toast } from "sonner";
 import { authClient, useAuthSession } from "@/lib/auth-client";
 import { OwnerQrStands } from "@/components/OwnerQrStands";
+import { OwnerMenuManager } from "@/components/OwnerMenuManager";
 
 /* ---------------- helpers ---------------- */
 
@@ -385,6 +386,7 @@ export const OwnerDashboard: React.FC = () => {
             <TabsTrigger value="service" className="rounded-xl px-4 py-2 font-semibold whitespace-nowrap">
               Table Service {openCalls.length > 0 && <Badge className="ml-1.5 bg-red-600 text-white text-[10px]">{openCalls.length}</Badge>}
             </TabsTrigger>
+            <TabsTrigger value="menu" className="rounded-xl px-4 py-2 font-semibold whitespace-nowrap">Menu Manager</TabsTrigger>
             <TabsTrigger value="payments" className="rounded-xl px-4 py-2 font-semibold whitespace-nowrap">Payments & Bank</TabsTrigger>
             <TabsTrigger value="qr-stands" className="rounded-xl px-4 py-2 font-semibold whitespace-nowrap">Table QR Stands</TabsTrigger>
             <TabsTrigger value="settings" className="rounded-xl px-4 py-2 font-semibold whitespace-nowrap">UPI / Scanner Settings</TabsTrigger>
@@ -711,6 +713,11 @@ export const OwnerDashboard: React.FC = () => {
                 <p>4. You match it in your bank app and tap <b>Verify claim &amp; mark paid</b>. Cash/card orders: tap <b>Mark Paid</b> after collecting payment at the counter.</p>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* ---------- MENU MANAGER ---------- */}
+          <TabsContent value="menu" className="space-y-6">
+            <OwnerMenuManager />
           </TabsContent>
 
           {/* ---------- TABLE QR STANDS ---------- */}
