@@ -8,7 +8,6 @@ import { AuthProvider } from "@/components/AuthProvider";
 import Index from "./pages/Index";
 import NotFound from "./pages/NotFound";
 import TableDiningPage from "./pages/TableDiningPage";
-import TableQrStands from "./pages/TableQrStands";
 import MenuPage from "./pages/MenuPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import PaymentPage from "./pages/PaymentPage";
@@ -33,7 +32,6 @@ const App = () => (
               <Route path="/payment/:orderId" element={<PaymentPage />} />
               <Route path="/order-success/:orderId" element={<OrderSuccessPage />} />
               <Route path="/table/:tableId" element={<TableDiningPage />} />
-              <Route path="/table-qr-stands" element={<TableQrStands />} />
               <Route path="/owner" element={<OwnerDashboard />} />
               <Route path="/auth/:path" element={<AuthPage />} />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

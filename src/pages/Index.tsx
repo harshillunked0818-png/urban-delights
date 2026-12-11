@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRestaurant } from "@/context/RestaurantContext";
+import { ScanQrDialog } from "@/components/ScanQrDialog";
 import { RESTAURANT_INFO, MENU_ITEMS, MENU_CATEGORIES } from "@/data/restaurantData";
 import {
   ArrowRight,
@@ -24,6 +25,7 @@ import {
 export const Index: React.FC = () => {
   const navigate = useNavigate();
   const { cartItemCount } = useRestaurant();
+  const [scanQrOpen, setScanQrOpen] = useState(false);
 
   // Featured dishes for homepage (chef specials & best sellers)
   const featuredDishes = MENU_ITEMS.filter(
@@ -31,7 +33,7 @@ export const Index: React.FC = () => {
   ).slice(0, 6);
 
   const handleScanQr = () => {
-    navigate("/table-qr-stands");
+    setScanQrOpen(true);
   };
 
   const handleBrowseMenu = () => {
@@ -69,12 +71,13 @@ export const Index: React.FC = () => {
               >
                 Menu
               </Link>
-              <Link
-                to="/table-qr-stands"
-                className="text-stone-700 hover:text-kesari-600 transition-colors"
+              <button
+                type="button"
+                onClick={handleScanQr}
+                className="text-stone-700 hover:text-kesari-600 transition-colors cursor-pointer"
               >
-                Table QR Stands
-              </Link>
+                Scan Table QR
+              </button>
               <button
                 type="button"
                 onClick={() => scrollToSection("about")}
@@ -461,9 +464,13 @@ export const Index: React.FC = () => {
                   </Link>
                 </li>
                 <li>
-                  <Link to="/table-qr-stands" className="hover:text-kesari-600 transition-colors">
-                    Table QR Stands
-                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleScanQr}
+                    className="hover:text-kesari-600 transition-colors cursor-pointer"
+                  >
+                    Scan Table QR
+                  </button>
                 </li>
                 <li>
                   <button
@@ -530,6 +537,9 @@ export const Index: React.FC = () => {
           </div>
         </div>
       </footer>
+
+      {/* Real camera QR scanner */}
+      <ScanQrDialog open={scanQrOpen} onOpenChange={setScanQrOpen} />
     </div>
   );
 };

@@ -23,7 +23,6 @@ import {
   MapPin,
   Sparkles,
 } from "lucide-react";
-import { Link } from "react-router-dom";
 
 export const TableBanner: React.FC = () => {
   const { orderType, setOrderType, selectedTable, setSelectedTable } = useRestaurant();
@@ -154,10 +153,10 @@ export const TableBanner: React.FC = () => {
                   size="sm"
                   onClick={() => setScanQrOpen(true)}
                   className="h-8 px-2.5 text-xs text-stone-600 hover:text-kesari-600 hover:bg-white/80 rounded-full gap-1"
-                  title="Simulate scanning table QR camera"
+                  title="Scan the QR stand on your table with your camera"
                 >
                   <QrCode className="w-3.5 h-3.5 text-kesari-500" />
-                  <span className="hidden sm:inline">Simulate QR Scan</span>
+                  <span className="hidden sm:inline">Scan Table QR</span>
                 </Button>
               </div>
             )}
@@ -176,16 +175,15 @@ export const TableBanner: React.FC = () => {
                   <span>Call Waiter</span>
                 </Button>
 
-                <Link to="/table-qr-stands">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-8 px-3 rounded-full bg-white/90 border-kesari-300 text-stone-700 hover:text-kesari-600 hover:border-kesari-400 gap-1.5 text-xs font-medium"
-                  >
-                    <QrCode className="w-3.5 h-3.5 text-kesari-600" />
-                    <span className="hidden md:inline">Print Table QR Stands</span>
-                  </Button>
-                </Link>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setScanQrOpen(true)}
+                  className="h-8 px-3 rounded-full bg-white/90 border-kesari-300 text-stone-700 hover:text-kesari-600 hover:border-kesari-400 gap-1.5 text-xs font-medium"
+                >
+                  <QrCode className="w-3.5 h-3.5 text-kesari-600" />
+                  <span className="hidden md:inline">Scan Table QR</span>
+                </Button>
               </>
             ) : (
               <div className="flex items-center gap-2">
