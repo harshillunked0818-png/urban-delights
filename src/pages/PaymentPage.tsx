@@ -428,19 +428,19 @@ export const PaymentPage: React.FC = () => {
                   className="w-full bg-kesari-500 hover:bg-kesari-600 text-white rounded-xl font-bold px-6 py-4 shadow-lg shadow-kesari-500/40 disabled:opacity-60 flex items-center justify-center gap-2 text-lg"
                 >
                   {isProcessing ? (
-                    <>
+                    <span className="flex items-center gap-2">
                       <Loader2 className="w-5 h-5 animate-spin" />
                       Processing Payment...
-                    </>
-                  : paymentStatus === "failed" ? (
-                    <>
+                    </span>
+                  ) : paymentStatus === "failed" ? (
+                    <span className="flex items-center gap-2">
                       <ArrowRight className="w-5 h-5" />
                       Try Again
-                    </>
+                    </span>
                   ) : (
-                    <>
+                    <span className="flex items-center gap-2">
                       Pay Now <ArrowRight className="w-5 h-5" />
-                    </>
+                    </span>
                   )}
                 </Button>
                 {paymentStatus === "failed" && (
