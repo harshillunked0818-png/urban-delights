@@ -17,15 +17,15 @@ export async function hasAllowlistedOwners(): Promise<boolean> {
 }
 
 /**
- * Owner access is open to any signed-in account with a verified email.
- * (Previously restricted to an allowlist of owner emails; the cap was
- * removed at the owner's request.)
+ * Owner access is open to any signed-in account. (Previously restricted to
+ * an allowlist of owner emails, then to verified emails; both caps were
+ * removed at the owner's request so anyone can sign up and get in.)
  */
 export async function isVerifiedAllowlistedOwner(user: {
   email: string;
   emailVerified: boolean;
 }): Promise<boolean> {
-  return user.emailVerified === true;
+  return !!user?.email;
 }
 
 export type Session = {
@@ -105,9 +105,9 @@ export async function getSessionFromCookie(
 }
 
 /**
- * Throws 401 unless the request carries a valid Neon Auth session, and 403
- * unless that session's email is verified. Any verified signed-in account
- * may use the Owner Console (the previous owner allowlist cap was removed).
+ * Throws 401 unless the request carries a valid Neon Auth session. Any
+ * signed-in account may use the Owner Console (all caps removed at the
+ * owner's request — anyone can sign up and get in).
  */
 export async function requireOwner(event: any) {
   const url = getRequestURL(event);
@@ -115,12 +115,6 @@ export async function requireOwner(event: any) {
   const session = await getSessionFromCookie(cookie, url.protocol === "http:");
   if (!session?.user) {
     throw createError({ statusCode: 401, statusMessage: "Unauthorized" });
-  }
-  if (session.user.emailVerified !== true) {
-    throw createError({
-      statusCode: 403,
-      statusMessage: "Please verify your email before accessing owner settings.",
-    });
   }
   return session.user;
 }

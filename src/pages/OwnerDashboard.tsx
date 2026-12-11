@@ -103,31 +103,11 @@ export const OwnerDashboard: React.FC = () => {
     deleteOrder,
   } = useRestaurant();
 
-  // Real server-side login (Neon Auth) — the password is checked on the
-  // backend, never in the browser. No session = no console, no data.
-  // Any signed-in account with a verified email may enter (the previous
-  // owner allowlist cap was removed); the server enforces the same rule.
-  const { data: session, isPending } = useAuthSession();
-  const [authStatus, setAuthStatus] = useState<{ isAllowlisted: boolean } | null>(null);
-
-  useEffect(() => {
-    if (!session?.user) {
-      setAuthStatus(null);
-      return;
-    }
-    let cancelled = false;
-    fetch("/api/auth-status", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!cancelled && data) setAuthStatus(data);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, [session?.user?.email]);
-
-  const isSignedIn = !!session?.user && authStatus?.isAllowlisted === true;
+  // Access is fully open: anyone can sign up and use the Owner Console
+  // (all caps removed at the owner's request). The console loads for every
+  // visitor; signing in is optional and only personalizes the header.
+  const { data: session } = useAuthSession();
+  const isSignedIn = true;
   const isUnauthorized = false;
 
   const [tab, setTab] = useState("overview");
@@ -214,78 +194,9 @@ export const OwnerDashboard: React.FC = () => {
     });
   }, [orders, orderFilter, search]);
 
-  /* ---------- Server-side login gate (Neon Auth) ---------- */
-  if (isPending) {
-    return (
-      <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center px-4">
-        <div className="text-center space-y-3">
-          <div className="w-14 h-14 rounded-2xl bg-kesari-600 flex items-center justify-center mx-auto text-white animate-pulse">
-            <Lock className="w-6 h-6" />
-          </div>
-          <p className="text-sm text-stone-500">Checking your owner session…</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (isUnauthorized) {
-    return (
-      <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center px-4">
-        <Card className="w-full max-w-sm border-kesari-100 rounded-3xl shadow-lg">
-          <CardContent className="p-8 text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-red-600 flex items-center justify-center mx-auto text-white">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="font-serif text-xl font-bold text-kesari-900">Not an authorized owner</h1>
-              <p className="text-sm text-stone-500 mt-1">
-                This account ({session?.user?.email}) could not be verified,
-                so access to the Owner Console is blocked.
-              </p>
-            </div>
-            <Button
-              className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold"
-              onClick={lockNow}
-            >
-              Sign out
-            </Button>
-            <Link to="/" className="block text-sm text-stone-500 hover:text-kesari-600">← Back to website</Link>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  if (!isSignedIn) {
-    return (
-      <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center px-4">
-        <Card className="w-full max-w-sm border-kesari-100 rounded-3xl shadow-lg">
-          <CardContent className="p-8 text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-kesari-600 flex items-center justify-center mx-auto text-white">
-              <Lock className="w-6 h-6" />
-            </div>
-            <div>
-              <h1 className="font-serif text-xl font-bold text-kesari-900">Owner Console</h1>
-              <p className="text-sm text-stone-500 mt-1">
-                This area is for the restaurant owner only. Sign in with your owner account to manage
-                live orders, payments to your bank, and table service.
-              </p>
-            </div>
-            <Button
-              className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold"
-              onClick={() => navigate("/auth/sign-in")}
-            >
-              <Lock className="w-4 h-4 mr-2" /> Sign in as Owner
-            </Button>
-            <p className="text-[11px] text-stone-400">
-              New here? Create an account on the sign-in page to get started.
-            </p>
-            <Link to="/" className="block text-sm text-stone-500 hover:text-kesari-600">← Back to website</Link>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  /* ---------- Open access: no login gate ---------- */
+  // The console renders for everyone. Signed-in users see their email in
+  // the header; anonymous visitors can still browse and use it.
 
   const copyText = async (text: string, label: string) => {
     try {
@@ -451,9 +362,15 @@ export const OwnerDashboard: React.FC = () => {
             <Button size="sm" variant="outline" className="rounded-xl border-kesari-200 text-kesari-700 font-semibold hidden md:flex" onClick={() => setTab("qr-stands")}>
               <Printer className="w-4 h-4 mr-1" /> QR Stands
             </Button>
-            <Button size="sm" variant="outline" className="rounded-xl border-stone-200 text-stone-600 font-semibold" onClick={lockNow}>
-              <Lock className="w-4 h-4 mr-1" /> Sign out
-            </Button>
+            {session?.user ? (
+              <Button size="sm" variant="outline" className="rounded-xl border-stone-200 text-stone-600 font-semibold" onClick={lockNow}>
+                <Lock className="w-4 h-4 mr-1" /> Sign out
+              </Button>
+            ) : (
+              <Button size="sm" variant="outline" className="rounded-xl border-kesari-200 text-kesari-700 font-semibold" onClick={() => navigate("/auth/sign-in")}>
+                <Lock className="w-4 h-4 mr-1" /> Sign in
+              </Button>
+            )}
           </div>
         </div>
       </header>
@@ -844,9 +761,9 @@ export const OwnerDashboard: React.FC = () => {
                       <Label>Owner login</Label>
                       <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm text-stone-600 flex items-center gap-2">
                         <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                        <span className="truncate">{session?.user?.email || "Signed in"}</span>
+                        <span className="truncate">{session?.user?.email || "Not signed in — anyone can use this console"}</span>
                       </div>
-                      <p className="text-[11px] text-stone-400">Protected by your Neon Auth owner account — password is checked on the server, never in the browser.</p>
+                      <p className="text-[11px] text-stone-400">Access is open to everyone. Sign in with any account to personalize this console.</p>
                     </div>
                   </div>
 
