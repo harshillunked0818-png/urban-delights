@@ -69,7 +69,7 @@ export const OrderSuccessPage: React.FC = () => {
   const isTakeaway = order.orderType === "takeaway";
 
   const modeIcons: Record<string, React.ElementType> = {
-    dine-in: Utensils,
+    "dine-in": Utensils,
     delivery: Bike,
     takeaway: ShoppingBag,
   };
