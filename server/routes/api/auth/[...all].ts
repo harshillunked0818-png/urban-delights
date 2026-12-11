@@ -1,6 +1,9 @@
 import { defineHandler } from "nitro";
 import { getRequestHeaders, getRequestURL, readRawBody } from "nitro/h3";
-import { normalizeAuthCookieHeader } from "../../../utils/session";
+import {
+  canRegisterOwner,
+  normalizeAuthCookieHeader,
+} from "../../../utils/session";
 
 const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL;
 
@@ -50,6 +53,30 @@ export default defineHandler(async (event) => {
     method === "GET" || method === "HEAD"
       ? undefined
       : ((await readRawBody(event, false)) as BodyInit | undefined);
+
+  // Owner-only sign-up cap: at most 2 owner accounts may register, and only
+  // allowlisted emails may register once the cap is reached. Block before
+  // forwarding so no random Gmail/password account can ever be created.
+  if (method === "POST" && upstreamPath === "/sign-up/email") {
+    let email = "";
+    try {
+      const parsed = JSON.parse(body?.toString() ?? "{}");
+      email = typeof parsed?.email === "string" ? parsed.email : "";
+    } catch {
+      email = "";
+    }
+    const allowed = email ? await canRegisterOwner(email) : false;
+    if (!allowed) {
+      return new Response(
+        JSON.stringify({
+          code: "OWNER_REGISTRATION_CLOSED",
+          message:
+            "Owner registration is closed. Only the two authorized owner accounts can sign in.",
+        }),
+        { status: 403, headers: { "content-type": "application/json" } },
+      );
+    }
+  }
 
   const upstream = await fetch(upstreamUrl, {
     method,

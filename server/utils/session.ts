@@ -1,6 +1,32 @@
 import { createError, getRequestHeader, getRequestURL } from "nitro/h3";
+import { sql } from "./db";
 
 const NEON_AUTH_BASE_URL = process.env.NEON_AUTH_BASE_URL;
+
+/** Hard cap on owner accounts that may ever register. */
+export const MAX_OWNER_ACCOUNTS = 2;
+
+export async function isAllowlistedEmail(email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  const rows = await sql`SELECT email FROM owner_allowlist WHERE lower(email) = ${normalized} LIMIT 1`;
+  return rows.length > 0;
+}
+
+export async function countOwnerAccounts(): Promise<number> {
+  const rows = await sql`SELECT count(*)::int AS count FROM neon_auth."user"`;
+  return Number(rows[0]?.count ?? 0);
+}
+
+/**
+ * Registration is allowed only while fewer than MAX_OWNER_ACCOUNTS exist,
+ * or for an email already on the owner allowlist.
+ */
+export async function canRegisterOwner(email: string): Promise<boolean> {
+  if (await isAllowlistedEmail(email)) return true;
+  const count = await countOwnerAccounts();
+  return count < MAX_OWNER_ACCOUNTS;
+}
 
 export type Session = {
   user: { id: string; name: string; email: string; emailVerified: boolean };
@@ -78,13 +104,23 @@ export async function getSessionFromCookie(
   return session?.user ? session : null;
 }
 
-/** Throws 401 unless the request carries a valid Neon Auth session (the owner). */
+/**
+ * Throws 401 unless the request carries a valid Neon Auth session whose
+ * email is on the owner allowlist. A random Gmail sign-up can never pass.
+ */
 export async function requireOwner(event: any) {
   const url = getRequestURL(event);
   const cookie = getRequestHeader(event, "cookie") ?? null;
   const session = await getSessionFromCookie(cookie, url.protocol === "http:");
   if (!session?.user) {
     throw createError({ statusCode: 401, statusMessage: "Unauthorized" });
+  }
+  const allowed = await isAllowlistedEmail(session.user.email);
+  if (!allowed) {
+    throw createError({
+      statusCode: 403,
+      statusMessage: "This account is not an authorized owner.",
+    });
   }
   return session.user;
 }

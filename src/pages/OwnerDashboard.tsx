@@ -104,8 +104,30 @@ export const OwnerDashboard: React.FC = () => {
 
   // Real server-side login (Neon Auth) — the password is checked on the
   // backend, never in the browser. No session = no console, no data.
+  // Only the two allowlisted owner emails may enter; the server enforces
+  // this too (403 on every owner API), this is just the friendly UI gate.
   const { data: session, isPending } = useAuthSession();
-  const isSignedIn = !!session?.user;
+  const [authStatus, setAuthStatus] = useState<{ isAllowlisted: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!session?.user) {
+      setAuthStatus(null);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/auth-status", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!cancelled && data) setAuthStatus(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [session?.user?.email]);
+
+  const isSignedIn = !!session?.user && authStatus?.isAllowlisted === true;
+  const isUnauthorized = !!session?.user && authStatus !== null && !authStatus.isAllowlisted;
 
   const [tab, setTab] = useState("overview");
   const [orderFilter, setOrderFilter] = useState<string>("all");
@@ -204,6 +226,34 @@ export const OwnerDashboard: React.FC = () => {
     );
   }
 
+  if (isUnauthorized) {
+    return (
+      <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center px-4">
+        <Card className="w-full max-w-sm border-kesari-100 rounded-3xl shadow-lg">
+          <CardContent className="p-8 text-center space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-red-600 flex items-center justify-center mx-auto text-white">
+              <ShieldCheck className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="font-serif text-xl font-bold text-kesari-900">Not an authorized owner</h1>
+              <p className="text-sm text-stone-500 mt-1">
+                This account ({session?.user?.email}) is not one of the two authorized
+                owner accounts, so access to the Owner Console is blocked.
+              </p>
+            </div>
+            <Button
+              className="w-full bg-kesari-600 hover:bg-kesari-700 text-white rounded-xl font-bold"
+              onClick={lockNow}
+            >
+              Sign out
+            </Button>
+            <Link to="/" className="block text-sm text-stone-500 hover:text-kesari-600">← Back to website</Link>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (!isSignedIn) {
     return (
       <div className="min-h-screen bg-[#FFFDF9] flex items-center justify-center px-4">
@@ -226,7 +276,7 @@ export const OwnerDashboard: React.FC = () => {
               <Lock className="w-4 h-4 mr-2" /> Sign in as Owner
             </Button>
             <p className="text-[11px] text-stone-400">
-              First time? Create your owner account on the sign-in page, then come back here.
+              Access is limited to the two authorized owner accounts.
             </p>
             <Link to="/" className="block text-sm text-stone-500 hover:text-kesari-600">← Back to website</Link>
           </CardContent>

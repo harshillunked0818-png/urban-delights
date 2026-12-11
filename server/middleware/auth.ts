@@ -2,7 +2,7 @@ import { defineHandler } from "nitro";
 import { createError, getRequestHeader, getRequestURL } from "nitro/h3";
 import { getSessionFromCookie } from "../utils/session";
 
-const PUBLIC_PREFIXES = ["/api/auth/", "/auth/"];
+const PUBLIC_PREFIXES = ["/api/auth/", "/api/auth-status", "/auth/"];
 
 // Owner-only API prefixes (everything else under /api/ is public customer flow)
 const OWNER_PREFIXES = [
