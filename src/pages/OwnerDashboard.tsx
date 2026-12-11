@@ -298,6 +298,17 @@ export const OwnerDashboard: React.FC = () => {
 
   const handleScannerUpload = (file: File | undefined) => {
     if (!file) return;
+    // Client-side guard (server enforces the same limits): only
+    // PNG/JPEG/WebP up to ~1.5 MB — this image is served to every customer.
+    const MAX_SCANNER_BYTES = 1_500_000;
+    if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      toast.error("Please upload a PNG, JPEG or WebP image.");
+      return;
+    }
+    if (file.size > MAX_SCANNER_BYTES) {
+      toast.error("Scanner image is too large (max ~1.5 MB). Please compress it first.");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
       updateOwnerSettings({ scannerImageUrl: String(reader.result) });
@@ -919,7 +930,7 @@ export const OwnerDashboard: React.FC = () => {
                         <span className="block text-xs text-stone-400 mt-1">PhonePe / GPay / Paytm QR standee photo works best</span>
                       </button>
                     )}
-                    <input ref={scannerRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleScannerUpload(e.target.files?.[0])} />
+                    <input ref={scannerRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => handleScannerUpload(e.target.files?.[0])} />
                     <p className="text-[11px] text-stone-400">No photo? No problem — the auto-generated QR from your UPI ID is shown instead.</p>
                   </CardContent>
                 </Card>

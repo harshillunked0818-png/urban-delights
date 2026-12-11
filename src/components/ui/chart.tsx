@@ -65,9 +65,30 @@ const ChartContainer = React.forwardRef<
 });
 ChartContainer.displayName = "Chart";
 
+/**
+ * Strict allowlist for values interpolated into the generated <style> tag.
+ * Only plain CSS colors are accepted — anything containing `;`, `{`, `}`,
+ * `url(`, quotes, or other CSS/HTML break-out characters is dropped, so a
+ * user-influenced config value can never break out of the declaration or
+ * inject markup (stored-XSS via dangerouslySetInnerHTML).
+ */
+const SAFE_CSS_COLOR_RE =
+  /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*[\d.,\s%]+\)|hsla?\(\s*[\d.,\s%]+\)|[a-zA-Z]+)$/;
+const SAFE_CSS_IDENT_RE = /^[a-zA-Z0-9_-]+$/;
+
+function safeCssColor(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  return SAFE_CSS_COLOR_RE.test(v) ? v : null;
+}
+
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  // The chart id lands in a CSS attribute selector — only allow ident chars.
+  if (!SAFE_CSS_IDENT_RE.test(id)) return null;
+
   const colorConfig = Object.entries(config).filter(
-    ([_, config]) => config.theme || config.color,
+    ([key, itemConfig]) =>
+      SAFE_CSS_IDENT_RE.test(key) && (itemConfig.theme || itemConfig.color),
   );
 
   if (!colorConfig.length) {
@@ -83,11 +104,13 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
 ${prefix} [data-chart=${id}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
-    const color =
+    const color = safeCssColor(
       itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
-      itemConfig.color;
+        itemConfig.color,
+    );
     return color ? `  --color-${key}: ${color};` : null;
   })
+  .filter(Boolean)
   .join("\n")}
 }
 `,

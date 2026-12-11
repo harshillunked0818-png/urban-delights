@@ -5,8 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Urban Delights | Small-Town Heritage Kitchen & Table QR Dining</title>
     <meta name="description" content="Authentic small-town Indian delicacies, royal saffron heritage, contactless table QR ordering and online home delivery." />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'" />
-    <meta http-equiv="X-Frame-Options" content="DENY" />
+    <!-- CSP + framing headers are enforced by server/middleware/security-headers.ts (single source of truth, dev-aware). No meta tags here: a static meta tag can't vary for dev/prod, and a DENY frame header would blank the Dyad preview iframe. -->
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <link rel="preconnect" href="https://fonts.googleapis.com">

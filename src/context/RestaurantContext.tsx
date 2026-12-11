@@ -72,11 +72,38 @@ const TABLE_STORAGE_KEY = "kesari_table_v1";
 const ORDER_TYPE_STORAGE_KEY = "kesari_order_type_v1";
 const ORDER_TOKENS_STORAGE_KEY = "kesari_order_tokens_v1";
 
-/** Capability tokens for orders this device created, keyed by order id. */
-function loadOrderTokens(): Record<string, string> {
+/** Capability tokens for orders this device created, keyed by order id.
+ *  Stored as { token, expiresAt } with a 30-day TTL matching the server;
+ *  expired entries are pruned on load so old customers' tokens don't
+ *  accumulate forever on shared devices. Legacy plain-string entries are
+ *  migrated with a fresh 30-day window. */
+interface StoredOrderToken { token: string; expiresAt: number }
+const ORDER_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function loadOrderTokens(): Record<string, StoredOrderToken> {
   try {
     const saved = localStorage.getItem(ORDER_TOKENS_STORAGE_KEY);
-    return saved ? JSON.parse(saved) : {};
+    if (!saved) return {};
+    const parsed = JSON.parse(saved) as Record<string, unknown>;
+    const now = Date.now();
+    const out: Record<string, StoredOrderToken> = {};
+    let dirty = false;
+    for (const [id, v] of Object.entries(parsed)) {
+      if (typeof v === "string" && v) {
+        out[id] = { token: v, expiresAt: now + ORDER_TOKEN_TTL_MS };
+        dirty = true;
+      } else if (v && typeof v === "object" && typeof (v as any).token === "string") {
+        const exp = Number((v as any).expiresAt) || now + ORDER_TOKEN_TTL_MS;
+        if (exp > now) out[id] = { token: (v as any).token, expiresAt: exp };
+        else dirty = true; // expired — prune
+      } else {
+        dirty = true;
+      }
+    }
+    if (dirty) {
+      try { localStorage.setItem(ORDER_TOKENS_STORAGE_KEY, JSON.stringify(out)); } catch { /* ignore */ }
+    }
+    return out;
   } catch {
     return {};
   }
@@ -85,11 +112,23 @@ function loadOrderTokens(): Record<string, string> {
 function saveOrderToken(orderId: string, token: string) {
   try {
     const tokens = loadOrderTokens();
-    tokens[orderId] = token;
+    tokens[orderId] = { token, expiresAt: Date.now() + ORDER_TOKEN_TTL_MS };
     localStorage.setItem(ORDER_TOKENS_STORAGE_KEY, JSON.stringify(tokens));
   } catch {
     // Storage unavailable — the in-memory activeOrder still carries the token.
   }
+}
+
+function removeOrderToken(orderId: string) {
+  try {
+    const tokens = loadOrderTokens();
+    delete tokens[orderId];
+    localStorage.setItem(ORDER_TOKENS_STORAGE_KEY, JSON.stringify(tokens));
+  } catch { /* ignore */ }
+}
+
+function getOrderToken(orderId: string): string | undefined {
+  return loadOrderTokens()[orderId]?.token;
 }
 
 export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -224,7 +263,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   // It can never set `paid` — the owner confirms in their bank first.
   // Requires the order's capability token (held by its creator).
   const claimOrderPayment = async (orderId: string, paymentId: string): Promise<Order> => {
-    const token = activeOrder?.accessToken || loadOrderTokens()[orderId];
+    const token = activeOrder?.accessToken || getOrderToken(orderId);
     const updated = await api.post<Order>(`/api/orders/${orderId}/pay`, { paymentId, token });
     setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
     if (activeOrder && activeOrder.id === orderId) setActiveOrder(updated);
@@ -456,6 +495,7 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       const updated = await api.patch<Order>(`/api/orders/${orderId}`, { status });
       setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
       if (activeOrder && activeOrder.id === orderId) setActiveOrder(updated);
+      if (status === "completed" || status === "cancelled") removeOrderToken(orderId);
       toast.success(`Order ${updated.orderNumber} marked as ${status.toUpperCase()}`);
     } catch (e: any) {
       toast.error(e?.message || "Could not update order status");
@@ -473,9 +513,17 @@ export const RestaurantProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       // Attach this device's capability token (if it created the order) so
       // the server returns the full record; without it the server returns
       // only the stripped public view (status/items/total, no PII).
-      const token = loadOrderTokens()[orderId];
-      const path = token ? `/api/orders/${orderId}?token=${encodeURIComponent(token)}` : `/api/orders/${orderId}`;
-      const fetched = await api.get<Order>(path);
+      // Token travels in a header, never the URL (logs/history).
+      const token = getOrderToken(orderId);
+      const fetched = await api.get<Order>(
+        `/api/orders/${orderId}`,
+        token ? { "x-order-token": token } : undefined,
+      );
+      // Prune the stored token once the order is finished — no reason to
+      // keep a live credential for a completed/cancelled order on device.
+      if (fetched.status === "completed" || fetched.status === "cancelled") {
+        removeOrderToken(orderId);
+      }
       setActiveOrder(fetched);
       return fetched;
     } catch {

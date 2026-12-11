@@ -53,6 +53,39 @@ test.describe("owner registration gate", () => {
     expect(body.code).toBe("OWNER_REGISTRATION_CLOSED");
   });
 
+  test("rejects encoded / duplicate-slash sign-up path variants", async ({ request }) => {
+    // Variants that a naive prefix check misses but an upstream server may
+    // normalize to the sign-up handler must fail closed (403), never forward.
+    for (const path of [
+      "/api/auth/sign-up%2Femail",
+      "/api/auth//sign-up/email",
+      "/api/auth/sign-up%252Femail",
+    ]) {
+      const res = await request.post(path, {
+        data: {
+          email: "attacker@example.com",
+          password: "attacker-password-123",
+          name: "Attacker",
+        },
+      });
+      expect(res.status(), path).toBe(403);
+    }
+  });
+
+  test("blocks other account-creating paths (magic link / OTP / phone)", async ({ request }) => {
+    for (const path of [
+      "/api/auth/magic-link",
+      "/api/auth/sign-in/magic-link",
+      "/api/auth/email-otp/sign-in",
+      "/api/auth/phone-number/send-otp",
+    ]) {
+      const res = await request.post(path, {
+        data: { email: "attacker@example.com", phoneNumber: "+919999999999" },
+      });
+      expect(res.status(), path).toBe(403);
+    }
+  });
+
   test("owner settings endpoint rejects unauthenticated requests", async ({
     request,
   }) => {

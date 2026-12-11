@@ -4,6 +4,7 @@ import { sql } from "../../utils/db";
 import { rowToOrder } from "../../utils/mappers";
 import { priceOrder, PricingError } from "../../utils/pricing";
 import { enforceOrderCreateRateLimit } from "../../utils/rateLimit";
+import { hashOrderToken, tokenExpiryDate } from "../../utils/orderToken";
 import {
   badRequest,
   optionalString,
@@ -14,7 +15,7 @@ const VALID_ORDER_TYPES = ["dine-in", "takeaway", "delivery"];
 const VALID_PAYMENT_METHODS = ["UPI / QR", "Cash on Counter", "Card"];
 
 export default defineHandler(async (event) => {
-  enforceOrderCreateRateLimit(event);
+  await enforceOrderCreateRateLimit(event);
 
   const body = await readBody<any>(event);
   if (!body || typeof body !== "object") {
@@ -65,10 +66,36 @@ export default defineHandler(async (event) => {
   // predict. The order number stays a short human reference (UD-XXXX) but is
   // never accepted as a public lookup key (see orders/[id].get.ts).
   const id = `ord-${crypto.randomUUID()}`;
+
+  // Single-use welcome codes: FIRSTBITE may be redeemed once per phone
+  // number. Reserve the redemption atomically before inserting the order
+  // (PK on (promo_code, phone_key) makes concurrent reuse impossible).
+  const promoCode =
+    typeof body.promoCode === "string" ? body.promoCode.trim().toUpperCase() : "";
+  const phoneKey = customerPhone.replace(/\D/g, "").slice(-10);
+  let promoReserved = false;
+  if (promoCode === "FIRSTBITE" && phoneKey) {
+    const reserved = await sql`
+      INSERT INTO promo_redemptions (promo_code, phone_key, order_id)
+      VALUES (${promoCode}, ${phoneKey}, ${id})
+      ON CONFLICT (promo_code, phone_key) DO NOTHING
+      RETURNING order_id`;
+    if (!reserved.length) {
+      throw createError({
+        statusCode: 400,
+        statusMessage: "This welcome code has already been used for this phone number.",
+      });
+    }
+    promoReserved = true;
+  }
   const orderNumber = `UD-${Math.floor(1000 + crypto.getRandomValues(new Uint32Array(1))[0] % 9000)}`;
   // Unguessable capability token: only the creator receives it, and it is
   // the sole credential for viewing the full order record publicly.
+  // Only its SHA-256 hash is stored (with a 30-day expiry) — a DB leak no
+  // longer hands over live tokens.
   const accessToken = crypto.randomUUID();
+  const accessTokenHash = hashOrderToken(accessToken);
+  const accessTokenExpiresAt = tokenExpiryDate();
 
   const estimatedMinutes =
     Number.isInteger(Number(body.estimatedMinutes)) &&
@@ -79,15 +106,18 @@ export default defineHandler(async (event) => {
         ? 35
         : 18;
 
-  const rows = await sql`
+  let rows;
+  try {
+    rows = await sql`
     INSERT INTO orders (
-      id, order_number, access_token, order_type, table_number, customer_name, customer_phone,
+      id, order_number, access_token, access_token_expires_at, order_type, table_number, customer_name, customer_phone,
       delivery_address, items, subtotal, tax, delivery_fee, discount, total,
       status, estimated_minutes, notes, payment_method, payment_status, paid_to_upi_id
     ) VALUES (
       ${id},
       ${orderNumber},
-      ${accessToken},
+      ${accessTokenHash},
+      ${accessTokenExpiresAt.toISOString()},
       ${orderType},
       ${tableNumber},
       ${customerName},
@@ -107,6 +137,13 @@ export default defineHandler(async (event) => {
       ${ownerUpiId}
     )
     RETURNING *`;
+  } catch (e) {
+    // Roll back the promo reservation so a failed insert doesn't burn the code.
+    if (promoReserved) {
+      await sql`DELETE FROM promo_redemptions WHERE promo_code = ${promoCode} AND phone_key = ${phoneKey} AND order_id = ${id}`.catch(() => undefined);
+    }
+    throw e;
+  }
 
   // The creator gets the full record plus their capability token, so the
   // client can store it and re-fetch the full order later.

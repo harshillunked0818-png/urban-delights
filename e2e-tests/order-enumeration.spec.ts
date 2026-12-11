@@ -47,11 +47,16 @@ test.describe("order enumeration hardening", () => {
     expect(pub.paymentId).toBeUndefined();
     expect(pub.paidToUpiId).toBeUndefined();
     expect(pub.accessToken).toBeUndefined();
+    // Free-text special instructions (gate codes etc.) must never leak publicly.
+    for (const item of pub.items ?? []) {
+      expect(item.specialInstructions).toBeUndefined();
+    }
 
-    // 3. The creator's capability token unlocks the full record.
-    const fullRes = await request.get(
-      `/api/orders/${created.id}?token=${encodeURIComponent(created.accessToken)}`,
-    );
+    // 3. The creator's capability token (sent in a header, never the URL)
+    //    unlocks the full record.
+    const fullRes = await request.get(`/api/orders/${created.id}`, {
+      headers: { "x-order-token": created.accessToken },
+    });
     expect(fullRes.ok()).toBeTruthy();
     const full = await fullRes.json();
     expect(full.customerName).toBe("Enumeration Victim");

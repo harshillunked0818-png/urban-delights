@@ -38,12 +38,19 @@ export function rowToOrder(row: any) {
  * items and totals only — never customer PII or payment references.
  */
 export function rowToPublicOrder(row: any) {
+  // Strip free-text fields (specialInstructions can contain gate codes,
+  // landmarks, alternate phone numbers) — public callers only need
+  // name/price/quantity/options.
+  const items = (Array.isArray(row.items) ? row.items : []).map((item: any) => {
+    const { specialInstructions: _stripped, ...rest } = item ?? {};
+    return rest;
+  });
   return {
     id: row.id,
     orderNumber: row.order_number,
     orderType: row.order_type,
     tableNumber: row.table_number ?? undefined,
-    items: row.items ?? [],
+    items,
     subtotal: Number(row.subtotal),
     tax: Number(row.tax),
     deliveryFee: Number(row.delivery_fee),

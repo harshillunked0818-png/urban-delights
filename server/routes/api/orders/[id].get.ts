@@ -1,12 +1,13 @@
 import { defineHandler } from "nitro";
-import { createError, getQuery, getRequestHeader, getRequestURL, getRouterParam } from "nitro/h3";
+import { createError, getRequestHeader, getRequestURL, getRouterParam } from "nitro/h3";
 import { sql } from "../../../utils/db";
 import { rowToOrder, rowToPublicOrder } from "../../../utils/mappers";
 import { getSessionFromCookie, isVerifiedAllowlistedOwner } from "../../../utils/session";
 import { enforceOrderLookupRateLimit } from "../../../utils/rateLimit";
+import { isTokenExpired, verifyOrderToken } from "../../../utils/orderToken";
 
 export default defineHandler(async (event) => {
-  enforceOrderLookupRateLimit(event);
+  await enforceOrderLookupRateLimit(event);
 
   const id = getRouterParam(event, "id");
   if (!id) {
@@ -35,8 +36,11 @@ export default defineHandler(async (event) => {
   }
 
   // Customer who created the order holds its unguessable capability token.
-  const token = String(getQuery(event).token ?? "");
-  if (token && row.access_token && token === row.access_token) {
+  // Sent in the `x-order-token` header (never the URL, so it stays out of
+  // logs/history). Timing-safe hash comparison; expired tokens fall back
+  // to the stripped public view.
+  const token = getRequestHeader(event, "x-order-token") ?? null;
+  if (token && !isTokenExpired(row) && verifyOrderToken(token, row.access_token)) {
     return rowToOrder(row);
   }
 

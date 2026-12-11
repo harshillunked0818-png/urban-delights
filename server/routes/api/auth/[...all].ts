@@ -20,12 +20,64 @@ const FORWARDED_REQUEST_HEADERS = new Set([
   "x-forwarded-for",
 ]);
 
+/**
+ * Normalize a path for gating: repeatedly percent-decode (so `%2F`, `%252F`
+ * etc. collapse), collapse duplicate slashes, and lowercase. This closes
+ * variants like `/sign-up%2Femail` or `//sign-up/email` that don't match a
+ * naive prefix check but may be normalized by the upstream auth server.
+ */
+function normalizePathForGate(rawPath: string): string {
+  let p = rawPath || "/";
+  for (let i = 0; i < 3; i++) {
+    try {
+      const decoded = decodeURIComponent(p);
+      if (decoded === p) break;
+      p = decoded;
+    } catch {
+      break; // malformed encoding — fail closed below via raw check
+    }
+  }
+  p = p.replace(/\/{2,}/g, "/");
+  if (!p.startsWith("/")) p = "/" + p;
+  return p.toLowerCase();
+}
+
+/**
+ * Every upstream path that can create an account (or auto-create one via a
+ * provider/OTP/magic-link flow). Matched against the NORMALIZED path, and
+ * fail-closed: anything containing a sign-up-ish segment is gated too.
+ * Owners sign in with email + password only (`/sign-in/email` stays open).
+ */
+const ACCOUNT_CREATING_PATTERNS: RegExp[] = [
+  /^\/sign-up(\/|$)/,
+  /^\/sign-in\/social(\/|$)/,
+  /^\/sign-in\/email-otp(\/|$)/,
+  /^\/email-otp(\/|$)/,
+  /^\/magic-link(\/|$)/,
+  /^\/sign-in\/magic-link(\/|$)/,
+  /^\/phone(\/|$)/,
+  /^\/phone-number(\/|$)/,
+  /^\/sign-in\/phone(\/|$)/,
+  /^\/sign-in\/phone-number(\/|$)/,
+  /^\/sign-up\/phone(\/|$)/,
+  /^\/sign-up\/phone-number(\/|$)/,
+  /^\/anonymous(\/|$)/,
+  /^\/sign-in\/anonymous(\/|$)/,
+];
+
+function isAccountCreatingPath(normalizedPath: string): boolean {
+  if (ACCOUNT_CREATING_PATTERNS.some((re) => re.test(normalizedPath))) return true;
+  // Fail closed on anything that looks like a sign-up variant.
+  if (/(^|\/)sign[-_]?up(\/|$)/.test(normalizedPath)) return true;
+  return false;
+}
+
 export default defineHandler(async (event) => {
   // Throttle sign-in / sign-up attempts through the proxy (credential
   // stuffing, registration probing). GETs (session checks) are exempt.
   if (event.method === "POST") {
     try {
-      enforceAuthRateLimit(event);
+      await enforceAuthRateLimit(event);
     } catch {
       return new Response(
         JSON.stringify({ message: "Too many requests. Please try again shortly." }),
@@ -75,11 +127,10 @@ export default defineHandler(async (event) => {
   // race: the allowlist check is per-email, so concurrent sign-ups cannot
   // slip past a cap. Block before forwarding so no unauthorized account is
   // ever created upstream.
-  const isSignUpPath =
-    upstreamPath === "/sign-up" || upstreamPath.startsWith("/sign-up/");
-  const isSocialSignInPath =
-    upstreamPath === "/sign-in/social" || upstreamPath.startsWith("/sign-in/social/");
-  if (method === "POST" && (isSignUpPath || isSocialSignInPath)) {
+  const normalizedPath = normalizePathForGate(upstreamPath);
+  const isSignUpPath = /^\/sign-up(\/|$)/.test(normalizedPath);
+  const isAccountCreating = isAccountCreatingPath(normalizedPath);
+  if (method === "POST" && isAccountCreating) {
     let email = "";
     try {
       const parsed = JSON.parse(body?.toString() ?? "{}");

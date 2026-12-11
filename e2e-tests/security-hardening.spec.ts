@@ -42,6 +42,11 @@ test.describe("security hardening", () => {
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["x-frame-options"]).toBeTruthy();
     expect(headers["content-security-policy"]).toContain("frame-ancestors");
+    // Tightened CSP: no wildcard connect/img exfiltration channels.
+    const csp = headers["content-security-policy"] ?? "";
+    expect(csp).not.toContain("connect-src 'self' https:");
+    expect(csp).not.toContain("img-src 'self' data: blob: https:;");
+    expect(csp).toContain("img-src 'self' data: blob: https://images.unsplash.com");
   });
 
   test("owner mutations reject cross-origin requests (CSRF)", async ({ request }) => {
@@ -146,5 +151,70 @@ test.describe("security hardening", () => {
     const results = await Promise.all(attempts);
     const statuses = results.map((r) => r.status());
     expect(statuses).toContain(429);
+  });
+
+  test("rate limiting cannot be bypassed by rotating X-Forwarded-For", async ({ request }) => {
+    // Each request carries a DIFFERENT fake first hop. The limiter keys on
+    // the trusted/last hop (or platform IP), so rotating the spoofable
+    // first hop must not grant unlimited attempts.
+    const attempts = Array.from({ length: 35 }, (_, i) =>
+      request.get("/api/orders/ord-does-not-exist", {
+        headers: { "x-forwarded-for": `203.0.113.${i + 1}, 198.51.100.7` },
+      }),
+    );
+    const results = await Promise.all(attempts);
+    const statuses = results.map((r) => r.status());
+    expect(statuses).toContain(429);
+  });
+
+  test("FIRSTBITE welcome code is single-use per phone number", async ({ request }) => {
+    const phone = `98${String(Date.now()).slice(-8)}`;
+    const payload = {
+      orderType: "dine-in",
+      tableNumber: "T-01",
+      customerName: "Promo Tester",
+      customerPhone: phone,
+      items: [{ menuItemId: "kf-bev-2", quantity: 1 }],
+      promoCode: "FIRSTBITE",
+      paymentMethod: "UPI / QR",
+    };
+    const first = await request.post("/api/orders", { data: payload });
+    expect(first.ok()).toBeTruthy();
+    const second = await request.post("/api/orders", { data: payload });
+    expect(second.status()).toBe(400);
+  });
+
+  test("public order view strips specialInstructions", async ({ request }) => {
+    const createRes = await request.post("/api/orders", {
+      data: {
+        orderType: "dine-in",
+        tableNumber: "T-02",
+        customerName: "Instruction Tester",
+        customerPhone: "9999999999",
+        items: [
+          {
+            menuItemId: "kf-main-1",
+            quantity: 1,
+            specialInstructions: "Gate code 4321, call on arrival",
+          },
+        ],
+        paymentMethod: "UPI / QR",
+      },
+    });
+    expect(createRes.ok()).toBeTruthy();
+    const created = await createRes.json();
+
+    const pubRes = await request.get(`/api/orders/${created.id}`);
+    expect(pubRes.ok()).toBeTruthy();
+    const pub = await pubRes.json();
+    for (const item of pub.items ?? []) {
+      expect(item.specialInstructions).toBeUndefined();
+    }
+    // The creator (with token) still sees their own instructions.
+    const fullRes = await request.get(`/api/orders/${created.id}`, {
+      headers: { "x-order-token": created.accessToken },
+    });
+    const full = await fullRes.json();
+    expect(full.items[0].specialInstructions).toContain("Gate code 4321");
   });
 });

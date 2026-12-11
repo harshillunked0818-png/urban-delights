@@ -1,12 +1,13 @@
 import { defineHandler } from "nitro";
-import { createError, getRouterParam, readBody } from "nitro/h3";
+import { createError, getRequestHeader, getRouterParam, readBody } from "nitro/h3";
 import { sql } from "../../../../utils/db";
 import { rowToOrder } from "../../../../utils/mappers";
 import { enforcePaymentClaimRateLimit } from "../../../../utils/rateLimit";
 import { optionalString } from "../../../../utils/validate";
+import { isTokenExpired, verifyOrderToken } from "../../../../utils/orderToken";
 
 export default defineHandler(async (event) => {
-  enforcePaymentClaimRateLimit(event);
+  await enforcePaymentClaimRateLimit(event);
 
   const id = getRouterParam(event, "id");
   if (!id || /^UD-\d{4}$/i.test(id)) {
@@ -14,7 +15,8 @@ export default defineHandler(async (event) => {
   }
   const body = await readBody<any>(event);
   const paymentId = optionalString(body?.paymentId, "Payment reference", 100);
-  const token = body?.token ? String(body.token) : null;
+  // Token may arrive in the body (existing clients) or the x-order-token header.
+  const token = body?.token ? String(body.token) : getRequestHeader(event, "x-order-token") ?? null;
 
   const existing = await sql`SELECT * FROM orders WHERE id = ${id} LIMIT 1`;
   if (!existing.length) {
@@ -23,7 +25,8 @@ export default defineHandler(async (event) => {
   const row = existing[0];
 
   // Only the order's creator (holding its capability token) may claim payment.
-  if (!token || !row.access_token || token !== row.access_token) {
+  // Timing-safe hash comparison; expired tokens are rejected.
+  if (!token || isTokenExpired(row) || !verifyOrderToken(token, row.access_token)) {
     throw createError({ statusCode: 403, statusMessage: "Forbidden" });
   }
 

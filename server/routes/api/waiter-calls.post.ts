@@ -13,7 +13,7 @@ import {
 const VALID_CALL_TYPES = ["water", "bill", "waiter", "clean", "custom"] as const;
 
 export default defineHandler(async (event) => {
-  enforceWaiterCallRateLimit(event);
+  await enforceWaiterCallRateLimit(event);
 
   const body = await readBody<any>(event);
   if (!body || typeof body !== "object") {
